@@ -1,0 +1,15 @@
+{
+  "ALL STATS": {
+    "Totals": {
+      "Ops/sec": 1234567.0,
+      "Hits/sec": 0.0,
+      "Misses/sec": 0.0,
+      "Avg. Latency": 2.32,
+      "Percentile Latencies": {
+        "p50.00": 2.10,
+        "p99.00": 3.74,
+        "p99.90": 5.18
+      }
+    }
+  }
+}

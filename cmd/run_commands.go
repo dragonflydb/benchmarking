@@ -1,0 +1,281 @@
+package cmd
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/dragonflydb/benchmarking/bench/commands"
+	"github.com/dragonflydb/benchmarking/infra"
+)
+
+// newRunCommandsCommand builds `dfbench run-commands`, the per-command
+// benchmark sweep. It's a separate command (like run-replication) so the
+// classic `dfbench run` memtier flow can keep its flat flag surface.
+func newRunCommandsCommand() *cobra.Command {
+	var (
+		id           string
+		enginesFlag  string
+		commandFlag  string
+		threads      int
+		clients      int
+		pipeline     int
+		dataSize     int
+		keyMaximum   int
+		testTime     int
+		warmupTime   int
+		trials       int
+		distinctSeed bool
+		ioThreads    int
+		numShards    int
+		connIncoming bool
+		pinNetwork   bool
+		dflyVersion  string
+		output       string
+	)
+
+	cmd := &cobra.Command{
+		Use:   "run-commands",
+		Short: "Benchmark a single Redis command against an existing setup",
+		Long: `Runs a dedicated memtier_benchmark pass for one Redis command (SET,
+GET, INCR, LPUSH, LRANGE, HSET, ...) against every selected engine,
+using memtier's arbitrary-command mode. Benchmark commands one at a
+time and diff the result files afterwards. For each engine:
+
+  1. FLUSHALL, then preload the keyspace if the command reads existing
+     data (e.g. GET preloads strings, LRANGE preloads 100-element lists).
+  2. Optional time-boxed warmup pass (results discarded).
+  3. --trials measured trials of --test-time seconds each. Mutating
+     commands get a fresh flush + preload before every trial.
+
+Results are aggregated as median [min..max] per engine and written
+under ~/.dfbench/runs/<id>/commands/<timestamp>/. Two files for the
+same command can be diffed with 'dfbench compare'.
+
+Note: draining commands (DEL, LPOP, RPOP) may empty their preloaded
+keyspace mid-trial; their numbers include miss-path operations and are
+marked approximate in the output.`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if id == "" {
+				return fmt.Errorf("--id is required; use 'dfbench list' to see available setups")
+			}
+			engines, ok := parseEngines(enginesFlag)
+			if !ok {
+				return fmt.Errorf("invalid --engines value %q: must be comma-separated list of dragonfly,redis,valkey", enginesFlag)
+			}
+			spec, err := commands.Lookup(commandFlag)
+			if err != nil {
+				return fmt.Errorf("invalid --command: %w", err)
+			}
+			if trials < 1 {
+				return fmt.Errorf("--trials must be >= 1, got %d", trials)
+			}
+			if testTime <= 0 {
+				return fmt.Errorf("--test-time must be > 0 seconds, got %d", testTime)
+			}
+			if warmupTime < 0 {
+				return fmt.Errorf("--warmup-time must be >= 0 seconds, got %d", warmupTime)
+			}
+			if keyMaximum <= 0 {
+				return fmt.Errorf("--key-maximum must be > 0, got %d", keyMaximum)
+			}
+			if ioThreads < 0 {
+				return fmt.Errorf("--io-threads must be >= 0, got %d", ioThreads)
+			}
+			if !ValidOutput[output] {
+				return fmt.Errorf("invalid --output %q: must be one of table|json|csv", output)
+			}
+
+			cfg := &commands.Config{
+				SetupID:            id,
+				Command:            spec,
+				Engines:            engines,
+				Threads:            threads,
+				Clients:            clients,
+				Pipeline:           pipeline,
+				DataSize:           dataSize,
+				KeyMaximum:         keyMaximum,
+				TestTime:           testTime,
+				WarmupTime:         warmupTime,
+				Trials:             trials,
+				DistinctClientSeed: distinctSeed,
+				IOThreads:          ioThreads,
+				NumShards:          numShards,
+				ConnUseIncomingCPU: connIncoming,
+				PinNetwork:         pinNetwork,
+				DflyVersion:        strings.TrimSpace(dflyVersion),
+			}
+			return runCommands(cmd.Context(), cfg, output)
+		},
+	}
+
+	f := cmd.Flags()
+	f.StringVar(&id, "id", "", "Setup ID previously created by 'dfbench setup' (required)")
+	f.StringVar(&enginesFlag, "engines", "dragonfly,redis,valkey",
+		"Comma-separated list of engines to benchmark (must be a subset of the setup's installed engines)")
+	f.StringVar(&commandFlag, "command", "",
+		"Command to benchmark (required), one of: "+strings.Join(commands.SupportedNames(), ","))
+	f.IntVar(&threads, "memtier-threads", 32, "Number of memtier threads")
+	f.IntVar(&clients, "memtier-clients", 5, "Number of clients per memtier thread")
+	f.IntVar(&pipeline, "memtier-pipeline", 20, "Requests pipelined per response wait")
+	f.IntVar(&dataSize, "memtier-data-size", 256, "Data size in bytes (fills __data__ placeholders)")
+	f.IntVar(&keyMaximum, "key-maximum", 100_000_000,
+		"Key range for keyed commands. Size it to 30-90% of server memory: 100M keys x 256B values is ~26GB of data "+
+			"(plus per-key overhead), ~30% of an m7g.8xlarge. Commands with multi-item structured preloads (LRANGE, ZRANGE, ...) "+
+			"use a built-in 1M-key range instead.")
+	f.IntVar(&testTime, "test-time", 300, "Seconds of measured load per trial")
+	f.IntVar(&warmupTime, "warmup-time", 10, "Seconds of discarded warmup load per (engine, command); 0 disables")
+	f.IntVar(&trials, "trials", 3, "Number of measured trials per (engine, command) (>=1)")
+	f.BoolVar(&distinctSeed, "distinct-client-seed", true,
+		"Give each memtier client a distinct RNG seed so clients don't replay the same key sequence. On by default; disable with =false.")
+	f.IntVar(&ioThreads, "io-threads", 0,
+		"Override --io-threads for Redis and Valkey (0 = one per vCPU). Their docs suggest ~8 can outperform higher counts. Dragonfly is unaffected.")
+	f.IntVar(&numShards, "num-shards", -1,
+		"Dragonfly --num_shards: -1 auto-derives VCPUS - 2*NUM_RX_QUEUES on the server (keeps shards off the network-I/O CPUs), 0 uses Dragonfly's default (one shard per proactor), >0 sets it explicitly. Ignored by Redis/Valkey.")
+	f.BoolVar(&connIncoming, "conn-use-incoming-cpu", true,
+		"Run Dragonfly with --conn_use_incoming_cpu so each connection's I/O runs on the CPU that received its NIC interrupt. Pair with 'dfbench setup --tune-network'. Disable with =false. Ignored by Redis/Valkey.")
+	f.BoolVar(&pinNetwork, "pin-network", true,
+		"Best-effort taskset pinning for Redis/Valkey onto CPU 0 plus the network-I/O CPUs. Disable with =false. Ignored by Dragonfly (its own flags place shards and I/O).")
+	f.StringVar(&dflyVersion, "dfly-version", "",
+		"Reinstall Dragonfly at this build before benchmarking so you can A/B binaries on identical tuning: a release tag like v1.31.0, 'latest', a full http(s):// or s3:// tarball URL, or a path to a local binary/.tar.gz in the repo (uploaded to the server). Empty keeps whatever 'dfbench setup' installed. Ignored by Redis/Valkey.")
+	f.StringVar(&output, "output", "table", "Stdout format: table|json|csv (results.json is always written)")
+
+	return cmd
+}
+
+// numShardsDesc renders the --num-shards value for the run banner.
+func numShardsDesc(n int) string {
+	switch {
+	case n < 0:
+		return "auto"
+	case n == 0:
+		return "default"
+	default:
+		return fmt.Sprintf("%d", n)
+	}
+}
+
+// runCommands wraps commands.Run with state locking, status transitions
+// and result emission, the same way the other stateful benchmark commands
+// do.
+func runCommands(ctx context.Context, cfg *commands.Config, output string) error {
+	state, err := infra.LoadState(cfg.SetupID)
+	if err != nil {
+		return fmt.Errorf("load setup %q: %w (use 'dfbench list' to see available setups)", cfg.SetupID, err)
+	}
+	if state.Status != infra.StatusReady {
+		return fmt.Errorf("setup %q is not ready (status=%q); only a ready setup can be benchmarked", cfg.SetupID, state.Status)
+	}
+	if err := requireEnginesInstalled(state, cfg.Engines); err != nil {
+		return err
+	}
+
+	runDir, err := infra.RunDir(cfg.SetupID)
+	if err != nil {
+		return err
+	}
+	lock, err := infra.AcquireLock(runDir)
+	if err != nil {
+		return err
+	}
+	defer lock.Release()
+
+	bmID := time.Now().UTC().Format("20060102-150405")
+	startedAt := time.Now()
+	cfg.OutputDir = filepath.Join(runDir, "commands", bmID)
+
+	logTo := logWriter(output)
+
+	fmt.Fprintln(logTo)
+	fmt.Fprintln(logTo, "╔══════════════════════════════════════════════════════╗")
+	fmt.Fprintln(logTo, "║                dfbench run-commands                  ║")
+	fmt.Fprintln(logTo, "╚══════════════════════════════════════════════════════╝")
+	fmt.Fprintln(logTo)
+	fmt.Fprintf(logTo, "  Setup:        %s\n", cfg.SetupID)
+	fmt.Fprintf(logTo, "  Benchmark ID: %s\n", bmID)
+	fmt.Fprintf(logTo, "  Engines:      %s\n", strings.Join(cfg.Engines, ", "))
+	fmt.Fprintf(logTo, "  Command:      %s (%s)\n", cfg.Command.Name, cfg.Command.Template)
+	fmt.Fprintf(logTo, "  Server:       %s (%s) %s\n", state.Server.InstanceType, state.Server.Arch, state.Server.PublicIP)
+	fmt.Fprintf(logTo, "  Client:       %s (%s) %s\n", state.Client.InstanceType, state.Client.Arch, state.Client.PublicIP)
+	fmt.Fprintf(logTo, "  Trials:       %d x %ds (warmup=%ds)\n", cfg.Trials, cfg.TestTime, cfg.WarmupTime)
+	fmt.Fprintf(logTo, "  Memtier:      threads=%d clients=%d pipeline=%d data-size=%d key-maximum=%d distinct-seed=%t\n",
+		cfg.Threads, cfg.Clients, cfg.Pipeline, cfg.DataSize, cfg.KeyMaximum, cfg.DistinctClientSeed)
+	if cfg.IOThreads > 0 {
+		fmt.Fprintf(logTo, "  IO threads:   %d (redis/valkey override; dragonfly unaffected)\n", cfg.IOThreads)
+	}
+	fmt.Fprintf(logTo, "  Dragonfly:    num_shards=%s conn_use_incoming_cpu=%t\n", numShardsDesc(cfg.NumShards), cfg.ConnUseIncomingCPU)
+	if cfg.DflyVersion != "" {
+		fmt.Fprintf(logTo, "  Dfly version: %s (reinstalled before run; redis/valkey unaffected)\n", cfg.DflyVersion)
+	}
+	fmt.Fprintf(logTo, "  Pin network:  %t (redis/valkey taskset; dragonfly unaffected)\n", cfg.PinNetwork)
+	fmt.Fprintf(logTo, "  Output dir:   %s\n", cfg.OutputDir)
+	fmt.Fprintln(logTo)
+
+	state.Status = infra.StatusBenchmarking
+	_ = state.Save()
+
+	bmRecord := infra.BenchmarkRun{
+		ID:        bmID,
+		StartedAt: startedAt,
+		Status:    "running",
+		Engines:   cfg.Engines,
+		Trials:    cfg.Trials,
+	}
+
+	// Flip status back to ready on any exit so the setup stays usable.
+	defer func() {
+		state.Status = infra.StatusReady
+		_ = state.Save()
+	}()
+
+	// Trap SIGINT/SIGTERM so the defer above still runs; otherwise an
+	// interrupted run leaves state.json stuck at "benchmarking".
+	ctx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+
+	preinstalled := make(map[string]string, len(state.Engines))
+	for _, e := range state.Engines {
+		preinstalled[e.Name] = e.Version
+	}
+
+	results, runErr := commands.Run(ctx, logTo, state, cfg, preinstalled)
+	if runErr != nil {
+		bmRecord.Status = "failed"
+		bmRecord.CompletedAt = time.Now()
+		state.Benchmarks = append(state.Benchmarks, bmRecord)
+		return runErr
+	}
+
+	bmRecord.CompletedAt = time.Now()
+	bmRecord.Status = "completed"
+	// Store this relative to the setup dir so the record survives moving
+	// ~/.dfbench between machines.
+	bmRecord.ResultsPath = filepath.Join("commands", bmID, "results.json")
+	state.Benchmarks = append(state.Benchmarks, bmRecord)
+
+	switch output {
+	case "json":
+		if err := commands.WriteJSON(os.Stdout, results); err != nil {
+			fmt.Fprintf(logTo, "  Warning: emit JSON: %v\n", err)
+		}
+	case "csv":
+		if err := commands.WriteCSV(os.Stdout, results); err != nil {
+			fmt.Fprintf(logTo, "  Warning: emit CSV: %v\n", err)
+		}
+	default:
+		commands.PrintTable(os.Stdout, results)
+	}
+
+	fmt.Fprintf(logTo, "  Results: %s\n", filepath.Join(cfg.OutputDir, "results.json"))
+	fmt.Fprintln(logTo)
+	fmt.Fprintf(logTo, "  Setup %q is still running. Destroy with: dfbench destroy --id %s\n", cfg.SetupID, cfg.SetupID)
+
+	return nil
+}

@@ -1,0 +1,10 @@
+/build/
+.DS_Store
+*.test
+*.out
+
+# Locally-dropped Dragonfly binaries for --dfly-version (large, not source).
+/bin/
+dragonfly-*.tar.gz
+dragonfly-x86_64
+dragonfly-aarch64

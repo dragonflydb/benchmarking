@@ -1,0 +1,13 @@
+{
+  "ALL STATS": {
+    "Totals": {
+      "Ops/sec": 1800000.0,
+      "Percentile Latencies": {
+        "AVG": 3.43,
+        "p50.00": 3.00,
+        "p99.00": 5.55,
+        "p99.90": 7.70
+      }
+    }
+  }
+}
