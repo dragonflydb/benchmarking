@@ -328,8 +328,9 @@ dfbench setup --id maxqps --tune-network --ubuntu-version 24.04 \
   --engines dragonfly
 ```
 
-Then benchmark. `--num-shards` (auto), `--conn-use-incoming-cpu`, and
-`--pin-network` default to the tuned configuration, so a plain
+Then benchmark. `--dragonfly_num_shards` (auto),
+`--dragonfly_conn_use_incoming_cpu`, and `--redis_pin_network` /
+`--valkey_pin_network` default to the tuned configuration, so a plain
 `run-commands` already reproduces it:
 
 ```bash
@@ -352,38 +353,38 @@ Notes and caveats:
 - `--num_shards` is coupled to the NIC RX-queue count; the auto value
   only equals 16 on 32-vCPU/8-queue instances, which is why it is
   derived on the server rather than hardcoded.
-- Redis/Valkey pinning (`--pin-network`) is best-effort: `taskset`
-  constrains the process cpuset (CPU 0 plus the I/O CPUs), but the
-  engines offer no per-thread affinity guarantee. Pair with
-  `--io-threads 8` or `--io-threads 16`.
+- Redis/Valkey pinning (`--redis_pin_network` / `--valkey_pin_network`)
+  is best-effort: `taskset` constrains the process cpuset (CPU 0 plus the
+  I/O CPUs), but the engines offer no per-thread affinity guarantee. Pair
+  with `--redis_io_threads 8` / `--valkey_io_threads 8` (or `16`).
 - Comparing binaries (e.g. latest vs an older tag): keep the tuning,
   shard, and memtier settings byte-identical between runs so any delta
   is attributable to the binary. `setup` installs the latest release;
-  use `run-commands --dfly-version` to reinstall a specific build on the
-  same tuned setup right before a run, then diff the result files:
+  use `run-commands --dragonfly_version` to reinstall a specific build on
+  the same tuned setup right before a run, then diff the result files:
 
 ```bash
 # Baseline: pin an older release.
 dfbench run-commands --id maxqps --engines dragonfly --command SET \
-  --dfly-version v1.31.0 \
+  --dragonfly_version v1.31.0 \
   --memtier-pipeline 35 --memtier-data-size 128 --test-time 300 --trials 1
 
 # Candidate: latest release (or a nightly/custom tarball URL).
 dfbench run-commands --id maxqps --engines dragonfly --command SET \
-  --dfly-version latest \
+  --dragonfly_version latest \
   --memtier-pipeline 35 --memtier-data-size 128 --test-time 300 --trials 1
 ```
 
-  `--dfly-version` accepts a release tag (`v1.31.0`), `latest`, a full
-  `https://` URL to a `dragonfly-<arch>.tar.gz` tarball, or a path to a
-  local file. Drop an unreleased binary someone hands you into the repo
+  `--dragonfly_version` accepts a release tag (`v1.31.0`), `latest`, a
+  full `https://` URL to a `dragonfly-<arch>.tar.gz` tarball, or a path to
+  a local file. Drop an unreleased binary someone hands you into the repo
   and point at it directly; dfbench uploads it to the server and installs
   it (raw binary or `.tar.gz`, extracted automatically):
 
 ```bash
 # Local binary dropped into the repo (path is relative to your CWD).
 dfbench run-commands --id maxqps --engines dragonfly --command SET \
-  --dfly-version ./bin/dragonfly \
+  --dragonfly_version ./bin/dragonfly \
   --memtier-pipeline 35 --memtier-data-size 128 --test-time 300 --trials 1
 ```
 
@@ -593,11 +594,11 @@ Run it once per command you want to profile.
 | `--warmup-time` | `10` | Seconds of discarded warmup load per engine. `0` disables. |
 | `--trials` | `3` | Measured trials per engine. Aggregated as median with [min..max]. |
 | `--distinct-client-seed` | `true` | Each memtier client gets its own RNG seed so the 160 clients don't replay the same key sequence. Disable with `=false`. |
-| `--io-threads` | `0` (one per vCPU) | Override `--io-threads` for Redis and Valkey; their docs suggest ~8 can outperform higher counts on many-core boxes. Dragonfly is unaffected (proactor threads always match vCPUs). Recorded in `results.json` as `io_threads`. |
-| `--num-shards` | `-1` (auto) | Dragonfly `--num_shards`. `-1` auto-derives `VCPUS - 2*NUM_RX_QUEUES` on the server so shards stay off the network-I/O CPUs that `setup --tune-network` reserves; `0` uses Dragonfly's default (one shard per proactor); `>0` sets it explicitly. Ignored by Redis/Valkey. Recorded as `num_shards`. |
-| `--conn-use-incoming-cpu` | `true` | Run Dragonfly with `--conn_use_incoming_cpu` so each connection's I/O runs on the CPU that received its NIC interrupt. Pair with `dfbench setup --tune-network`. Disable with `=false`. Ignored by Redis/Valkey. Recorded as `conn_use_incoming_cpu`. |
-| `--pin-network` | `true` | Best-effort `taskset` pinning for Redis/Valkey onto CPU 0 plus the network-I/O CPUs (falls back to no pinning if NIC-queue detection fails). Disable with `=false`. Ignored by Dragonfly. Recorded as `pin_network`. |
-| `--dfly-version` | `""` (keep installed) | Reinstall Dragonfly at this build before benchmarking so version deltas are measured on identical tuning. Accepts a release tag (`v1.31.0`), `latest`, a full `https://` URL to a `dragonfly-<arch>.tar.gz` tarball, or a path to a local file (a raw binary or `.tar.gz` in the repo) that is uploaded to the server. Empty keeps whatever `setup` installed. Ignored by Redis/Valkey. The installed version is recorded per-engine in `results.json`. |
+| `--redis_io_threads`, `--valkey_io_threads` | `0` (one per vCPU) | Override `--io-threads` for Redis / Valkey respectively; their docs suggest ~8 can outperform higher counts on many-core boxes. Dragonfly is unaffected (proactor threads always match vCPUs). Recorded in `results.json` as `io_threads` (per engine). Deprecated shared alias: `--io-threads` (sets both). |
+| `--dragonfly_num_shards` | `-1` (auto) | Dragonfly `--num_shards`. `-1` auto-derives `VCPUS - 2*NUM_RX_QUEUES` on the server so shards stay off the network-I/O CPUs that `setup --tune-network` reserves; `0` uses Dragonfly's default (one shard per proactor); `>0` sets it explicitly. Ignored by Redis/Valkey. Recorded as `num_shards`. Deprecated alias: `--num-shards`. |
+| `--dragonfly_conn_use_incoming_cpu` | `true` | Run Dragonfly with `--conn_use_incoming_cpu` so each connection's I/O runs on the CPU that received its NIC interrupt. Pair with `dfbench setup --tune-network`. Disable with `=false`. Ignored by Redis/Valkey. Recorded as `conn_use_incoming_cpu`. Deprecated alias: `--conn-use-incoming-cpu`. |
+| `--redis_pin_network`, `--valkey_pin_network` | `true` | Best-effort `taskset` pinning for Redis / Valkey respectively onto CPU 0 plus the network-I/O CPUs (falls back to no pinning if NIC-queue detection fails). Disable with `=false`. Ignored by Dragonfly. Recorded as `pin_network` (per engine). Deprecated shared alias: `--pin-network` (sets both). |
+| `--dragonfly_version` | `""` (keep installed) | Reinstall Dragonfly at this build before benchmarking so version deltas are measured on identical tuning. Accepts a release tag (`v1.31.0`), `latest`, a full `https://` URL to a `dragonfly-<arch>.tar.gz` tarball, or a path to a local file (a raw binary or `.tar.gz` in the repo) that is uploaded to the server. Empty keeps whatever `setup` installed. Ignored by Redis/Valkey. The installed version is recorded per-engine in `results.json`. Deprecated alias: `--dfly-version`. |
 | `--output` | `table` | `table` / `json` / `csv`. `results.json` + `results.csv` are always written. |
 
 Example - quick single-engine, single-trial smoke run on GET with a

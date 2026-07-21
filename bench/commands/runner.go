@@ -39,9 +39,10 @@ type Config struct {
 	// effective working set.
 	DistinctClientSeed bool
 	// IOThreads overrides --io-threads for Redis and Valkey (default is one
-	// per vCPU); 0 keeps the default. Dragonfly ignores this since its
-	// proactor threads always match the vCPU count.
-	IOThreads int
+	// per vCPU), keyed by engine name; a missing entry or value <= 0 keeps
+	// the default. Dragonfly ignores this since its proactor threads always
+	// match the vCPU count.
+	IOThreads map[string]int
 
 	// NumShards sets Dragonfly's --num_shards: >0 explicit, 0 is the
 	// Dragonfly default (one shard per proactor), <0 auto-derives it on
@@ -50,9 +51,9 @@ type Config struct {
 	// ConnUseIncomingCPU toggles Dragonfly's --conn_use_incoming_cpu.
 	ConnUseIncomingCPU bool
 	// PinNetwork turns on best-effort taskset pinning for Redis/Valkey
-	// onto CPU 0 plus the network-I/O CPUs. Dragonfly ignores it; its own
-	// flags already place shards and connection I/O.
-	PinNetwork bool
+	// onto CPU 0 plus the network-I/O CPUs, keyed by engine name. Dragonfly
+	// ignores it; its own flags already place shards and connection I/O.
+	PinNetwork map[string]bool
 	// DflyVersion reinstalls Dragonfly at this build before benchmarking so
 	// you can A/B binaries on the same tuning setup. Accepts a release tag
 	// like "v1.31.0", "latest", or a full tarball URL. Empty keeps whatever
@@ -152,9 +153,9 @@ func Run(
 		if err != nil {
 			return run, err
 		}
-		if cfg.IOThreads > 0 {
+		if n := cfg.IOThreads[engineName]; n > 0 {
 			if tunable, ok := eng.(interface{ SetIOThreads(int) }); ok {
-				tunable.SetIOThreads(cfg.IOThreads)
+				tunable.SetIOThreads(n)
 			}
 		}
 		// Dragonfly high-throughput knobs; no-op on Redis/Valkey.
@@ -165,8 +166,10 @@ func Run(
 			connable.SetConnUseIncomingCPU(cfg.ConnUseIncomingCPU)
 		}
 		// Best-effort CPU pinning for Redis/Valkey; no-op on Dragonfly.
-		if pinnable, ok := eng.(interface{ SetPinNetwork(bool) }); ok {
-			pinnable.SetPinNetwork(cfg.PinNetwork)
+		if pin, ok := cfg.PinNetwork[engineName]; ok {
+			if pinnable, ok := eng.(interface{ SetPinNetwork(bool) }); ok {
+				pinnable.SetPinNetwork(pin)
+			}
 		}
 
 		// Optional binary pin: reinstall the engine at the requested build
