@@ -45,17 +45,18 @@ type Metadata struct {
 	TestTime           int  `json:"test_time_sec"`
 	WarmupTime         int  `json:"warmup_time_sec"`
 	DistinctClientSeed bool `json:"distinct_client_seed"`
-	// IOThreads is the Redis/Valkey --io-threads override; 0 means one per
-	// vCPU.
-	IOThreads int `json:"io_threads,omitempty"`
+	// IOThreads records the Redis/Valkey --io-threads override per engine;
+	// a missing entry or 0 means one per vCPU.
+	IOThreads map[string]int `json:"io_threads,omitempty"`
 	// NumShards is Dragonfly's --num_shards: >0 explicit, 0 the Dragonfly
 	// default, <0 auto-derived on the server.
 	NumShards int `json:"num_shards,omitempty"`
 	// ConnUseIncomingCPU records whether Dragonfly ran with
 	// --conn_use_incoming_cpu.
 	ConnUseIncomingCPU bool `json:"conn_use_incoming_cpu,omitempty"`
-	// PinNetwork records whether Redis/Valkey were pinned via taskset.
-	PinNetwork bool `json:"pin_network,omitempty"`
+	// PinNetwork records whether Redis/Valkey were pinned via taskset, per
+	// engine.
+	PinNetwork map[string]bool `json:"pin_network,omitempty"`
 }
 
 // CommandResult holds the per-engine aggregates for one command.
