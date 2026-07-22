@@ -60,6 +60,10 @@ type SetupConfig struct {
 	// TuneNetwork records whether net_tune.sh was applied to the server
 	// during setup (IRQ/RPS/XPS affinity for high-throughput runs).
 	TuneNetwork bool `json:"tune_network,omitempty"`
+	// DflyBenchRef records the dragonflydb/dragonfly git ref used to build
+	// dfly_bench on the client at setup time. Empty means the historical
+	// default (no dfly_bench installed / "main").
+	DflyBenchRef string `json:"dfly_bench_ref,omitempty"`
 }
 
 type InstanceInfo struct {

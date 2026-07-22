@@ -25,3 +25,23 @@ Server: m7g.8xlarge (arm64) | Client: c6gn.8xlarge (arm64)
 | dragonfly | 7.94M ops/s         | 0.503 ms | 2.127 ms  | 10.495 ms | 0.592 ms    |
 | redis     | 1.06M ops/s         | 3.935 ms | 7.583 ms  | 12.735 ms | 4.511 ms    |
 | valkey    | 1.07M ops/s         | 4.479 ms | 10.815 ms | 15.039 ms | 4.493 ms    |
+
+### Same run with dfly_bench
+
+`dfbench run-commands-dfly` reproduces the same workload with Dragonfly's own
+load generator instead of memtier. dfly_bench is installed on the client at
+`dfbench setup` time (alongside memtier); override the build with
+`--dfly-bench-ref`.
+
+```
+dfbench run-commands-dfly --id test --engines dragonfly --command SET \
+  --dragonfly_num_shards 16 \
+  --dfly-threads 32 --dfly-conns 5 --dfly-pipeline 30 --dfly-data-size 128 \
+  --key-maximum 100000000 --qps 0 \
+  --test-time 300 --trials 1 --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz
+```
+
+Flag mapping vs memtier: `--dfly-threads` -> `--proactor_threads`, `--dfly-conns`
+-> `-c` (so 32x5 = 160 connections, same as memtier threadsxclients), `--qps 0`
+= closed-loop max load. Results use the same schema (tagged `tool="dfly_bench"`),
+so `dfbench compare <memtier-set.json> <dflybench-set.json>` diffs the two tools.

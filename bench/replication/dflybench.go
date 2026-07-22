@@ -8,7 +8,6 @@ import (
 	"os"
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/dragonflydb/benchmarking/remote"
@@ -21,96 +20,6 @@ var (
 	rpsPattern = regexp.MustCompile(`RPS\(now/agg\):\s*(\d+)/\d+`)
 	p99Pattern = regexp.MustCompile(`p99_lat\(us\):\s*(\d+)`)
 )
-
-// InstallDflyBench builds dfly_bench from the Dragonfly repo at the git ref
-// dflyRef (branch, tag, or sha) and installs it on the given host, skipping
-// the build if a binary is already on PATH. Pinning the ref matters because
-// dfly_bench's stdout format has changed and the parsing regexes are coupled
-// to it.
-func InstallDflyBench(ctx context.Context, ssh *remote.SSHClient, dflyRef string) error {
-	if dflyRef == "" {
-		dflyRef = "main"
-	}
-	// A shallow clone can leave the helio/ submodule empty, so submodules
-	// are initialized explicitly. `git clone --branch` only accepts
-	// branch/tag names, so a full clone + checkout is the fallback for shas.
-	script := fmt.Sprintf(`set -e
-if command -v dfly_bench >/dev/null 2>&1; then
-  echo "dfly_bench already installed: $(dfly_bench --version 2>&1 | head -1 || true)"
-  exit 0
-fi
-
-sudo sed -i -E '/^[[:space:]]*(deb|#|$)/!d' /etc/apt/sources.list 2>/dev/null || true
-sudo apt-get update -qq
-# Full Dragonfly build toolchain: dfly_bench is built out of the same
-# tree as the server so it needs the same deps.
-# Deps mirror Dragonfly's official build-from-source instructions:
-# https://github.com/dragonflydb/dragonfly#building-from-source
-# libboost-fiber-dev is the headline Boost package that pulls in the
-# rest of Boost Fiber + dependencies the helio third_party cmake needs.
-sudo apt-get install -y -qq \
-  git cmake ninja-build build-essential bison \
-  autoconf-archive libtool libssl-dev \
-  libboost-fiber-dev \
-  pkg-config zlib1g-dev libunwind-dev
-
-cd /tmp
-rm -rf dragonfly
-
-# Try the fast path first (branch/tag + shallow submodules, ~10-20s).
-# Fall back to a full clone + explicit checkout so --dfly-ref can be a
-# sha too.
-if git clone --depth 1 --shallow-submodules --recurse-submodules \
-     --branch %q https://github.com/dragonflydb/dragonfly.git 2>/dev/null; then
-  echo "shallow clone at branch/tag %q"
-else
-  echo "falling back to full clone to resolve ref %q"
-  git clone https://github.com/dragonflydb/dragonfly.git
-  cd dragonfly
-  git checkout %q
-  git submodule update --init --recursive
-  cd /tmp
-fi
-cd dragonfly
-
-# Belt and suspenders: ensure submodules are populated even if the
-# shallow --recurse-submodules clone skipped them for some reason.
-if [ ! -f helio/blaze.sh ]; then
-  git submodule update --init --recursive
-fi
-if [ ! -f helio/blaze.sh ]; then
-  echo "ERROR: helio/blaze.sh missing after submodule init; check repo state"
-  ls -la helio/ || true
-  exit 1
-fi
-
-# Build only the dfly_bench target; skip the server to keep the build
-# under ~3 minutes on the client instance.
-./helio/blaze.sh -release
-cd build-opt
-ninja dfly_bench
-
-# dfly_bench lands at either ./dfly_bench or ./tools/dfly_bench depending
-# on the Dragonfly revision; install whichever ninja produced.
-if [ -x ./dfly_bench ]; then
-  sudo install -m 0755 ./dfly_bench /usr/local/bin/dfly_bench
-elif [ -x ./tools/dfly_bench ]; then
-  sudo install -m 0755 ./tools/dfly_bench /usr/local/bin/dfly_bench
-else
-  echo "ERROR: dfly_bench binary not found after build"
-  find . -name dfly_bench -type f -executable 2>/dev/null || true
-  exit 1
-fi
-echo "dfly_bench installed: $(dfly_bench --version 2>&1 | head -1 || true)"
-`, dflyRef, dflyRef, dflyRef, dflyRef)
-
-	out, err := ssh.Execute(ctx, script)
-	if err != nil {
-		return fmt.Errorf("install dfly_bench: %w\n%s", err, out)
-	}
-	fmt.Fprintf(os.Stderr, "      %s\n", lastNonEmptyLine(out))
-	return nil
-}
 
 // BuildDflyBenchArgs renders the dfly_bench command string for one case.
 // Mode is either "preload" (populate the keyspace) or "load" (sustained
@@ -216,13 +125,4 @@ func ParseDflyBenchLine(line string) (rps int, p99us int, matchedRPS, matchedP99
 		}
 	}
 	return
-}
-
-func lastNonEmptyLine(s string) string {
-	s = strings.TrimRight(s, "\n")
-	idx := strings.LastIndex(s, "\n")
-	if idx < 0 {
-		return strings.TrimSpace(s)
-	}
-	return strings.TrimSpace(s[idx+1:])
 }

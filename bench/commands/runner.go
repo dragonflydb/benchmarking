@@ -60,6 +60,20 @@ type Config struct {
 	// dfbench setup installed. Redis/Valkey ignore it.
 	DflyVersion string
 
+	// The fields below are only read by RunDfly (dfbench run-commands-dfly).
+	// The memtier Run ignores them.
+
+	// KeyDist is dfly_bench --key_dist: U (uniform, the memtier "R"
+	// equivalent), N (normal), Z (zipfian), S (sequential). Empty defaults
+	// to U for the measured pass.
+	KeyDist string
+	// QPS is dfly_bench --qps, a per-connection rate cap; 0 means closed-loop
+	// max load (coordinated omission).
+	QPS int
+	// DflyBenchRef is the dragonflydb/dragonfly git ref used to (re)build
+	// dfly_bench on the client if it isn't already installed.
+	DflyBenchRef string
+
 	OutputDir string
 }
 
@@ -102,6 +116,7 @@ func Run(
 
 	run := &CommandRunResults{
 		Scenario:       ScenarioTag,
+		Tool:           "memtier",
 		RunID:          time.Now().UTC().Format("20060102-150405"),
 		SetupID:        state.ID,
 		CreatedAt:      time.Now().UTC(),

@@ -51,6 +51,36 @@ command execution, so they cannot use the 32 cores the way Dragonfly's shards do
 collapse): throughput drops ~18% and latency ~2.5×, while server CPU utilization also drops — a
 sign of too much in-flight work, not a capacity gain. Use `--memtier-clients 5`.
 
+### Same run with dfly_bench
+
+`dfbench run-commands-dfly` reproduces this GET workload with Dragonfly's own
+load generator instead of memtier. dfly_bench is installed on the client at
+`dfbench setup` time (alongside memtier); override the build with
+`--dfly-bench-ref`.
+
+```
+dfbench run-commands-dfly --id maxqps2 --engines dragonfly --command GET \
+  --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz \
+  --dragonfly_num_shards 16 \
+  --dfly-threads 32 --dfly-conns 5 --dfly-pipeline 120 --dfly-data-size 128 \
+  --key-maximum 100000000 --key-dist U --qps 0 \
+  --test-time 60 --warmup-time 10 --trials 1
+```
+
+Notes:
+- **dfly_bench self-preloads.** dfly_bench uses its own key prefix
+  (`--key_prefix`, default `key:`), which differs from memtier's keys, so GET's
+  SET preload is run by dfly_bench (sequential distribution, one connection per
+  thread covering the whole `--key_maximum` range) rather than reused from a
+  memtier preload.
+- **Flag mapping:** `--dfly-threads` -> `--proactor_threads`, `--dfly-conns` ->
+  `-c` (32x5 = 160 connections), `--key-dist U` approximates memtier's random
+  key pattern `R`, `--qps 0` = closed-loop max load.
+- Results use the same schema (tagged `tool="dfly_bench"`), so
+  `dfbench compare <memtier-get.json> <dflybench-get.json>` diffs the two tools.
+- dfly_bench's `--json_out_file` writes a memtier-compatible latency report, so
+  the same parser produces the throughput / p50 / p99 / p99.9 / avg columns.
+
 ## Bottleneck: CPU, not network (verified)
 
 Two independent measurements taken during the same 60s measured trial.
