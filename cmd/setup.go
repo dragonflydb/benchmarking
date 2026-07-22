@@ -43,6 +43,10 @@ type SetupFlags struct {
 	Replicas        int
 	ReplicaInstance string
 	ReplicaArch     string
+
+	// DflyBenchRef is the dragonflydb/dragonfly git ref used to build
+	// dfly_bench on the client (installed alongside memtier).
+	DflyBenchRef string
 }
 
 func newSetupCommand() *cobra.Command {
@@ -128,6 +132,8 @@ by repeated 'dfbench run --id <id>' invocations until you run
 	f.IntVar(&flags.Replicas, "replicas", 0, "Number of replica EC2 instances to provision for dfbench run-replication (0 disables)")
 	f.StringVar(&flags.ReplicaInstance, "replica-instance", "", "EC2 instance type for each replica (defaults to --server-instance)")
 	f.StringVar(&flags.ReplicaArch, "replica-arch", "", "CPU architecture for each replica: x86_64 | arm64 (defaults to --server-arch)")
+	f.StringVar(&flags.DflyBenchRef, "dfly-bench-ref", "main",
+		"Git ref (branch/tag/sha) of dragonflydb/dragonfly used when building dfly_bench on the client, installed alongside memtier for 'dfbench run-commands-dfly'")
 
 	return cmd
 }
@@ -268,6 +274,7 @@ func runSetup(ctx context.Context, flags *SetupFlags) error {
 			ReplicaInstance:  flags.ReplicaInstance,
 			ReplicaArch:      flags.ReplicaArch,
 			TuneNetwork:      flags.TuneNetwork,
+			DflyBenchRef:     flags.DflyBenchRef,
 		},
 		StackName: stackName,
 		Server: infra.InstanceInfo{
@@ -352,6 +359,10 @@ func runSetup(ctx context.Context, flags *SetupFlags) error {
 	fmt.Fprintf(out, "[5/%d] Installing memtier_benchmark on client...\n", totalSteps)
 	if err := bench.InstallMemtier(ctx, clientSSH); err != nil {
 		return markFailed(fmt.Errorf("install memtier: %w", err))
+	}
+	fmt.Fprintf(out, "      -> Installing dfly_bench on client (ref=%s)...\n", flags.DflyBenchRef)
+	if err := bench.InstallDflyBench(ctx, clientSSH, flags.DflyBenchRef); err != nil {
+		return markFailed(fmt.Errorf("install dfly_bench: %w", err))
 	}
 
 	fmt.Fprintf(out, "[6/%d] Pre-installing engines on server: %s\n", totalSteps, strings.Join(flags.Engines, ", "))

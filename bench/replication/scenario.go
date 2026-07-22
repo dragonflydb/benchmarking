@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dragonflydb/benchmarking/bench"
 	"github.com/dragonflydb/benchmarking/infra"
 	"github.com/dragonflydb/benchmarking/remote"
 )
@@ -39,7 +40,7 @@ func Run(ctx context.Context, state *infra.SetupState, cfg *ReplicationConfig, o
 	defer replicaSSH.Close()
 
 	fmt.Fprintf(out, "[1/4] Ensuring dfly_bench is installed on client (ref=%s)...\n", cfg.DflyRef)
-	if err := InstallDflyBench(ctx, clientSSH, cfg.DflyRef); err != nil {
+	if err := bench.InstallDflyBench(ctx, clientSSH, cfg.DflyRef); err != nil {
 		return nil, fmt.Errorf("install dfly_bench: %w", err)
 	}
 

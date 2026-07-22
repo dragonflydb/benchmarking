@@ -19,7 +19,11 @@ const ScenarioTag = "commands"
 // CommandRunResults is the results.json schema for one dfbench
 // run-commands invocation.
 type CommandRunResults struct {
-	Scenario       string          `json:"scenario"` // always "commands"
+	Scenario string `json:"scenario"` // always "commands"
+	// Tool is the load generator that produced these numbers: "memtier"
+	// (dfbench run-commands) or "dfly_bench" (dfbench run-commands-dfly).
+	// It lets 'dfbench compare' diff a memtier file against a dfly_bench one.
+	Tool           string          `json:"tool,omitempty"`
 	RunID          string          `json:"run_id"`
 	SetupID        string          `json:"setup_id"`
 	CreatedAt      time.Time       `json:"created_at"`
