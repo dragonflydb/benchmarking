@@ -38,7 +38,7 @@ instance types must have capacity in the chosen AZ.
 | Load generator | `dfly_bench` (ref `main`) |
 | Value size | 128 B |
 | Keyspace | 100,000,000 keys (`--key_maximum`) |
-| Connections | 160 (`--dfly-threads 32` x `--dfly-conns 5`) |
+| Connections | 160 (`--dfly-bench-threads 32` x `--dfly-bench-conns 5`) |
 | Key distribution | `U` (uniform, ≈ memtier random pattern `R`) |
 
 ## Test command
@@ -48,7 +48,7 @@ dfbench run-commands-dfly --id maxqps2 --engines dragonfly,redis,valkey --comman
   --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz \
   --dragonfly_num_shards 16 --dragonfly_conn_use_incoming_cpu=true \
   --key-maximum 100000000 --key-dist U \
-  --dfly-threads 32 --dfly-conns 5 --dfly-pipeline 30 --dfly-data-size 128 \
+  --dfly-bench-threads 32 --dfly-bench-conns 5 --dfly-bench-pipeline 30 --dfly-bench-data-size 128 \
   --qps 0 --test-time 300 --warmup-time 10 --trials 1 \
   --redis_io_threads 8 --valkey_io_threads 8
 ```

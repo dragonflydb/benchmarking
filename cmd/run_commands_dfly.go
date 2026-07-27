@@ -132,10 +132,24 @@ compare'.`,
 		"Comma-separated list of engines to benchmark (must be a subset of the setup's installed engines)")
 	f.StringVar(&commandFlag, "command", "",
 		"Command to benchmark (required), one of: "+strings.Join(commands.SupportedNames(), ","))
-	f.IntVar(&threads, "dfly-threads", 32, "dfly_bench --proactor_threads (analogous to memtier threads)")
-	f.IntVar(&conns, "dfly-conns", 5, "dfly_bench -c, connections per thread (analogous to memtier clients)")
-	f.IntVar(&pipeline, "dfly-pipeline", 20, "dfly_bench --pipeline: max pending requests per connection")
-	f.IntVar(&dataSize, "dfly-data-size", 256, "dfly_bench -d: value size in bytes (fills __data__ placeholders)")
+	// dfly_bench (client load generator) flags. Named --dfly-bench-* to make
+	// it explicit these tune the dfly_bench tool, not the Dragonfly server
+	// (--dragonfly_*), and to parallel run-commands' --memtier-* flags.
+	f.IntVar(&threads, "dfly-bench-threads", 32, "dfly_bench --proactor_threads (analogous to memtier threads)")
+	f.IntVar(&conns, "dfly-bench-conns", 5, "dfly_bench -c, connections per thread (analogous to memtier clients)")
+	f.IntVar(&pipeline, "dfly-bench-pipeline", 20, "dfly_bench --pipeline: max pending requests per connection")
+	f.IntVar(&dataSize, "dfly-bench-data-size", 256, "dfly_bench -d: value size in bytes (fills __data__ placeholders)")
+
+	// Deprecated pre-rename aliases: keep old commands working. Hidden from
+	// help and print a deprecation notice when used.
+	f.IntVar(&threads, "dfly-threads", 32, "Deprecated alias for --dfly-bench-threads")
+	f.IntVar(&conns, "dfly-conns", 5, "Deprecated alias for --dfly-bench-conns")
+	f.IntVar(&pipeline, "dfly-pipeline", 20, "Deprecated alias for --dfly-bench-pipeline")
+	f.IntVar(&dataSize, "dfly-data-size", 256, "Deprecated alias for --dfly-bench-data-size")
+	_ = f.MarkDeprecated("dfly-threads", "use --dfly-bench-threads")
+	_ = f.MarkDeprecated("dfly-conns", "use --dfly-bench-conns")
+	_ = f.MarkDeprecated("dfly-pipeline", "use --dfly-bench-pipeline")
+	_ = f.MarkDeprecated("dfly-data-size", "use --dfly-bench-data-size")
 	f.IntVar(&keyMaximum, "key-maximum", 100_000_000,
 		"Key range (--key_maximum). Size it to 30-90% of server memory. Commands with multi-item structured preloads use a built-in 1M-key range instead.")
 	f.StringVar(&keyDist, "key-dist", "U",
