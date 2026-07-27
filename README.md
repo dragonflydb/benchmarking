@@ -641,15 +641,36 @@ Because `dfly_bench` uses its own key prefix (`--key_prefix`, default
 (sequential distribution, one connection per thread covering the whole
 `--key-maximum` range) rather than reusing a memtier preload.
 
+**Flag naming: client load generator vs. server engine.** The prefix tells
+you what a flag tunes:
+
+- `--memtier-*` (in `run-commands`) and `--dfly-bench-*` (in
+  `run-commands-dfly`) configure the **client-side load generator**
+  (`memtier_benchmark` and `dfly_bench` respectively). The two commands are
+  deliberately kept separate so it's always explicit which tool is driving
+  load.
+- `--dragonfly_*`, `--redis_*`, `--valkey_*` configure the **server engine**
+  under test and behave identically in both commands. In particular,
+  `--dragonfly_num_shards` is Dragonfly server tuning, not a client flag.
+
+So `--dfly-bench-threads` sets `dfly_bench`'s `--proactor_threads` on the
+client, while `--dragonfly_num_shards` sets Dragonfly's shard count on the
+server; they are unrelated.
+
+> The `--dfly-bench-*` flags were previously named `--dfly-*`
+> (`--dfly-threads`, `--dfly-conns`, `--dfly-pipeline`, `--dfly-data-size`).
+> Those spellings still work as hidden, deprecated aliases (they print a
+> deprecation notice); prefer the `--dfly-bench-*` names.
+
 | Flag | Default | Notes |
 | ---- | ------- | ----- |
 | `--id` | (required) | Setup previously created by `dfbench setup`. |
 | `--command` | (required) | Single command name, e.g. `SET`, `GET`, `LRANGE`. |
 | `--engines` | `dragonfly` | Subset of the setup's installed engines (`dfly_bench` speaks RESP, so Redis/Valkey work too). |
-| `--dfly-threads` | `32` | `dfly_bench --proactor_threads` (analogous to memtier threads). Total connections = threads * conns. |
-| `--dfly-conns` | `5` | `dfly_bench -c`, connections per thread (analogous to memtier clients). |
-| `--dfly-pipeline` | `20` | `dfly_bench --pipeline`: max pending requests per connection. |
-| `--dfly-data-size` | `256` | `dfly_bench -d`: value size in bytes (`__data__` placeholders). |
+| `--dfly-bench-threads` | `32` | `dfly_bench --proactor_threads` (analogous to memtier threads). Total connections = threads * conns. |
+| `--dfly-bench-conns` | `5` | `dfly_bench -c`, connections per thread (analogous to memtier clients). |
+| `--dfly-bench-pipeline` | `20` | `dfly_bench --pipeline`: max pending requests per connection. |
+| `--dfly-bench-data-size` | `256` | `dfly_bench -d`: value size in bytes (`__data__` placeholders). |
 | `--key-maximum` | `100000000` | Key range (`--key_maximum`). Structured preloads use a built-in 1M-key range. |
 | `--key-dist` | `U` | `dfly_bench --key_dist` for the measured pass: `U` (uniform, the memtier random `R` equivalent), `N`, `Z`, `S`. |
 | `--qps` | `0` | `dfly_bench --qps` per connection; `0` = closed-loop max load (coordinated omission). |
