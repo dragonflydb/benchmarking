@@ -1,3 +1,12 @@
+### Stateful setup:
+
+```
+dfbench setup --id maxqps2 --tune-network --ubuntu-version 24.04 \
+  --server-instance m7g.8xlarge  --server-arch arm64 \
+  --client-instance c6gn.8xlarge --client-arch arm64 \
+  --engines dragonfly,redis,valkey --availability-zone us-east-1c
+```
+
 ### Test run:
 
 ```
