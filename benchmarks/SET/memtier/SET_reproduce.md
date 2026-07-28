@@ -35,10 +35,11 @@ load generator instead of memtier. dfly_bench is installed on the client at
 
 ```
 dfbench run-commands-dfly --id test --engines dragonfly --command SET \
+  --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz \
   --dragonfly_num_shards 16 \
+  --key-maximum 100000000 --test-time 300 --trials 1 \
   --dfly-bench-threads 32 --dfly-bench-conns 5 --dfly-bench-pipeline 30 --dfly-bench-data-size 128 \
-  --key-maximum 100000000 --dfly-bench-qps 0 \
-  --test-time 300 --trials 1 --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz
+  --dfly-bench-qps 0
 ```
 
 Flag mapping vs memtier: `--dfly-bench-threads` -> `--proactor_threads`, `--dfly-bench-conns`

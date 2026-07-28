@@ -52,9 +52,9 @@ in the chosen AZ.
 dfbench run-commands-dfly --id maxqps2 --engines dragonfly,redis,valkey --command GET \
   --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz \
   --dragonfly_num_shards 16 \
-  --key-maximum 100000000 --dfly-bench-key-dist U \
+  --key-maximum 100000000 --test-time 60 --warmup-time 10 --trials 1 \
   --dfly-bench-threads 32 --dfly-bench-conns 5 --dfly-bench-pipeline 30 --dfly-bench-data-size 128 \
-  --dfly-bench-qps 0 --test-time 60 --warmup-time 10 --trials 1
+  --dfly-bench-key-dist U --dfly-bench-qps 0
 ```
 
 `--dfly-bench-qps 0` is closed-loop max load (coordinated omission). To pin throughput near a
