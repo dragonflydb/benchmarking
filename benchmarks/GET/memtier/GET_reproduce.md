@@ -62,9 +62,9 @@ load generator instead of memtier. dfly_bench is installed on the client at
 dfbench run-commands-dfly --id maxqps2 --engines dragonfly --command GET \
   --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz \
   --dragonfly_num_shards 16 \
+  --key-maximum 100000000 --test-time 60 --warmup-time 10 --trials 1 \
   --dfly-bench-threads 32 --dfly-bench-conns 5 --dfly-bench-pipeline 120 --dfly-bench-data-size 128 \
-  --key-maximum 100000000 --key-dist U --qps 0 \
-  --test-time 60 --warmup-time 10 --trials 1
+  --dfly-bench-key-dist U --dfly-bench-qps 0
 ```
 
 Notes:
@@ -74,8 +74,8 @@ Notes:
   thread covering the whole `--key_maximum` range) rather than reused from a
   memtier preload.
 - **Flag mapping:** `--dfly-bench-threads` -> `--proactor_threads`, `--dfly-bench-conns` ->
-  `-c` (32x5 = 160 connections), `--key-dist U` approximates memtier's random
-  key pattern `R`, `--qps 0` = closed-loop max load.
+  `-c` (32x5 = 160 connections), `--dfly-bench-key-dist U` approximates memtier's random
+  key pattern `R`, `--dfly-bench-qps 0` = closed-loop max load.
 - Results use the same schema (tagged `tool="dfly_bench"`), so
   `dfbench compare <memtier-get.json> <dflybench-get.json>` diffs the two tools.
 - dfly_bench's `--json_out_file` writes a memtier-compatible latency report, so

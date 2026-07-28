@@ -248,17 +248,18 @@ dfbench setup \
 ```bash
 dfbench run-commands --id percmd \
   --engines dragonfly,redis,valkey \
-  --command SET \
+  --command SET --dragonfly_num_shards -1 \
   --memtier-threads 32 --memtier-clients 5 --memtier-pipeline 20
 ```
 
 Repeat with the next command whenever you're ready - the setup stays
-provisioned between runs:
+provisioned between runs (`--dragonfly_num_shards` is required whenever
+dragonfly is among the engines; `-1` auto-derives the tuned value):
 
 ```bash
-dfbench run-commands --id percmd --command GET
-dfbench run-commands --id percmd --command LPUSH
-dfbench run-commands --id percmd --command LRANGE
+dfbench run-commands --id percmd --command GET --dragonfly_num_shards -1
+dfbench run-commands --id percmd --command LPUSH --dragonfly_num_shards -1
+dfbench run-commands --id percmd --command LRANGE --dragonfly_num_shards -1
 ```
 
 For each engine the scenario:
@@ -329,15 +330,16 @@ dfbench setup --id maxqps --tune-network --ubuntu-version 24.04 \
   --engines dragonfly
 ```
 
-Then benchmark. `--dragonfly_num_shards` (auto),
-`--dragonfly_conn_use_incoming_cpu`, and `--redis_pin_network` /
-`--valkey_pin_network` default to the tuned configuration, so a plain
-`run-commands` already reproduces it:
+Then benchmark. `--dragonfly_num_shards` must be stated explicitly when
+benchmarking dragonfly (pass `-1` for the auto-derived tuned value);
+`--dragonfly_conn_use_incoming_cpu` and `--redis_pin_network` /
+`--valkey_pin_network` default to the tuned configuration:
 
 ```bash
 dfbench run-commands --id maxqps --engines dragonfly \
   --command SET --memtier-threads 32 --memtier-clients 5 \
   --memtier-pipeline 35 --memtier-data-size 128 \
+  --dragonfly_num_shards -1 \
   --key-maximum 100000000 --test-time 300 \
   --trials 1 --warmup-time 0 --distinct-client-seed
 ```
@@ -367,12 +369,12 @@ Notes and caveats:
 ```bash
 # Baseline: pin an older release.
 dfbench run-commands --id maxqps --engines dragonfly --command SET \
-  --dragonfly_version v1.31.0 \
+  --dragonfly_version v1.31.0 --dragonfly_num_shards -1 \
   --memtier-pipeline 35 --memtier-data-size 128 --test-time 300 --trials 1
 
 # Candidate: latest release (or a nightly/custom tarball URL).
 dfbench run-commands --id maxqps --engines dragonfly --command SET \
-  --dragonfly_version latest \
+  --dragonfly_version latest --dragonfly_num_shards -1 \
   --memtier-pipeline 35 --memtier-data-size 128 --test-time 300 --trials 1
 ```
 
@@ -385,7 +387,7 @@ dfbench run-commands --id maxqps --engines dragonfly --command SET \
 ```bash
 # Local binary dropped into the repo (path is relative to your CWD).
 dfbench run-commands --id maxqps --engines dragonfly --command SET \
-  --dragonfly_version ./bin/dragonfly \
+  --dragonfly_version ./bin/dragonfly --dragonfly_num_shards -1 \
   --memtier-pipeline 35 --memtier-data-size 128 --test-time 300 --trials 1
 ```
 
@@ -596,7 +598,7 @@ Run it once per command you want to profile.
 | `--trials` | `3` | Measured trials per engine. Aggregated as median with [min..max]. |
 | `--distinct-client-seed` | `true` | Each memtier client gets its own RNG seed so the 160 clients don't replay the same key sequence. Disable with `=false`. |
 | `--redis_io_threads`, `--valkey_io_threads` | `0` (one per vCPU) | Override `--io-threads` for Redis / Valkey respectively; their docs suggest ~8 can outperform higher counts on many-core boxes. Dragonfly is unaffected (proactor threads always match vCPUs). Recorded in `results.json` as `io_threads` (per engine). Deprecated shared alias: `--io-threads` (sets both). |
-| `--dragonfly_num_shards` | `-1` (auto) | Dragonfly `--num_shards`. `-1` auto-derives `VCPUS - 2*NUM_RX_QUEUES` on the server so shards stay off the network-I/O CPUs that `setup --tune-network` reserves; `0` uses Dragonfly's default (one shard per proactor); `>0` sets it explicitly. Ignored by Redis/Valkey. Recorded as `num_shards`. Deprecated alias: `--num-shards`. |
+| `--dragonfly_num_shards` | none (required) | Dragonfly `--num_shards`. Required when benchmarking dragonfly so the config always states the shard count explicitly (no silent default). `-1` auto-derives `VCPUS - 2*NUM_RX_QUEUES` on the server so shards stay off the network-I/O CPUs that `setup --tune-network` reserves; `0` uses Dragonfly's default (one shard per proactor); `>0` sets it explicitly. Ignored by Redis/Valkey. Recorded as `num_shards`. Deprecated alias: `--num-shards`. |
 | `--dragonfly_conn_use_incoming_cpu` | `true` | Run Dragonfly with `--conn_use_incoming_cpu` so each connection's I/O runs on the CPU that received its NIC interrupt. Pair with `dfbench setup --tune-network`. Disable with `=false`. Ignored by Redis/Valkey. Recorded as `conn_use_incoming_cpu`. Deprecated alias: `--conn-use-incoming-cpu`. |
 | `--redis_pin_network`, `--valkey_pin_network` | `true` | Best-effort `taskset` pinning for Redis / Valkey respectively onto CPU 0 plus the network-I/O CPUs (falls back to no pinning if NIC-queue detection fails). Disable with `=false`. Ignored by Dragonfly. Recorded as `pin_network` (per engine). Deprecated shared alias: `--pin-network` (sets both). |
 | `--dragonfly_version` | `""` (keep installed) | Reinstall Dragonfly at this build before benchmarking so version deltas are measured on identical tuning. Accepts a release tag (`v1.31.0`), `latest`, a full `https://` URL to a `dragonfly-<arch>.tar.gz` tarball, or a path to a local file (a raw binary or `.tar.gz` in the repo) that is uploaded to the server. Empty keeps whatever `setup` installed. Ignored by Redis/Valkey. The installed version is recorded per-engine in `results.json`. Deprecated alias: `--dfly-version`. |
@@ -609,7 +611,7 @@ measurements):
 ```bash
 dfbench run-commands --id percmd \
   --engines dragonfly \
-  --command GET \
+  --command GET --dragonfly_num_shards -1 \
   --key-maximum 1000000 --test-time 15 --trials 1
 ```
 
@@ -672,8 +674,8 @@ server; they are unrelated.
 | `--dfly-bench-pipeline` | `20` | `dfly_bench --pipeline`: max pending requests per connection. |
 | `--dfly-bench-data-size` | `256` | `dfly_bench -d`: value size in bytes (`__data__` placeholders). |
 | `--key-maximum` | `100000000` | Key range (`--key_maximum`). Structured preloads use a built-in 1M-key range. |
-| `--key-dist` | `U` | `dfly_bench --key_dist` for the measured pass: `U` (uniform, the memtier random `R` equivalent), `N`, `Z`, `S`. |
-| `--qps` | `0` | `dfly_bench --qps` per connection; `0` = closed-loop max load (coordinated omission). |
+| `--dfly-bench-key-dist` | `U` | `dfly_bench --key_dist` for the measured pass: `U` (uniform, the memtier random `R` equivalent), `N`, `Z`, `S`. |
+| `--dfly-bench-qps` | `0` | `dfly_bench --qps` per connection; `0` = closed-loop max load (coordinated omission). |
 | `--test-time` | `300` | Seconds of measured load per trial. |
 | `--warmup-time` | `10` | Seconds of discarded warmup load per engine. `0` disables. |
 | `--trials` | `3` | Measured trials per engine (median with [min..max]). |
@@ -689,7 +691,7 @@ avg columns for both tools.
 ```bash
 dfbench run-commands-dfly --id percmd \
   --engines dragonfly \
-  --command GET \
+  --command GET --dragonfly_num_shards -1 \
   --key-maximum 1000000 --test-time 15 --trials 1
 ```
 

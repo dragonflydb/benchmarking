@@ -52,14 +52,14 @@ in the chosen AZ.
 dfbench run-commands-dfly --id maxqps2 --engines dragonfly,redis,valkey --command GET \
   --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz \
   --dragonfly_num_shards 16 \
-  --key-maximum 100000000 --key-dist U \
+  --key-maximum 100000000 --test-time 60 --warmup-time 10 --trials 1 \
   --dfly-bench-threads 32 --dfly-bench-conns 5 --dfly-bench-pipeline 30 --dfly-bench-data-size 128 \
-  --qps 0 --test-time 60 --warmup-time 10 --trials 1
+  --dfly-bench-key-dist U --dfly-bench-qps 0
 ```
 
-`--qps 0` is closed-loop max load (coordinated omission). To pin throughput near a
-target rate instead, set `--qps` per connection = target_total / 160 (e.g.
-`--qps 68750` ≈ 11M ops/s total). Redis/Valkey are the preinstalled builds started
+`--dfly-bench-qps 0` is closed-loop max load (coordinated omission). To pin throughput near a
+target rate instead, set `--dfly-bench-qps` per connection = target_total / 160 (e.g.
+`--dfly-bench-qps 68750` ≈ 11M ops/s total). Redis/Valkey are the preinstalled builds started
 with `io_threads=32` (auto); only Dragonfly is reinstalled from `--dragonfly_version`.
 
 ## Engine comparison (dragonfly vs redis vs valkey)
@@ -89,16 +89,16 @@ Server: m7g.8xlarge (arm64) | Client: c6gn.8xlarge (arm64) | value size 128B, 16
 
 | Pipeline | Rate       | Throughput | p50      | p99      | p99.9      | Avg latency |
 | -------- | ---------- | ---------- | -------- | -------- | ---------- | ----------- |
-| 120      | `--qps 0`  | 13.47M ops/s | 1.064 ms | 7.435 ms | 33.307 ms | 1.344 ms |
-| 80       | `--qps 0`  | 12.98M ops/s | 0.780 ms | 3.971 ms | 15.049 ms | 0.928 ms |
-| 30       | `--qps 68750` (~11M) | 11.82M ops/s | 1.064 ms | 3.669 ms | 7.666 ms | 1.173 ms |
-| **30**   | **`--qps 0`** | **10.31M ops/s** | **0.431 ms** | **0.765 ms** | **0.996 ms** | **0.442 ms** |
+| 120      | `--dfly-bench-qps 0`  | 13.47M ops/s | 1.064 ms | 7.435 ms | 33.307 ms | 1.344 ms |
+| 80       | `--dfly-bench-qps 0`  | 12.98M ops/s | 0.780 ms | 3.971 ms | 15.049 ms | 0.928 ms |
+| 30       | `--dfly-bench-qps 68750` (~11M) | 11.82M ops/s | 1.064 ms | 3.669 ms | 7.666 ms | 1.173 ms |
+| **30**   | **`--dfly-bench-qps 0`** | **10.31M ops/s** | **0.431 ms** | **0.765 ms** | **0.996 ms** | **0.442 ms** |
 
 **Reading the sweep:** with 160 connections at max load, tail latency scales with
 in-flight depth (`conns x pipeline`). Dropping the pipeline from 120 to 30 cuts
 p99.9 by ~33x (33.3 ms -> 1.0 ms) while only trimming throughput ~24% (13.5M ->
 10.3M), because Dragonfly is CPU-bound and 160x30 still keeps every shard busy.
-Throttling pipeline-30 up toward 11M (`--qps 68750`) recovers throughput but
+Throttling pipeline-30 up toward 11M (`--dfly-bench-qps 68750`) recovers throughput but
 re-inflates the tail to ~7.7 ms — still under 10 ms, if you want the extra ops/s.
 
 ## Comparison with memtier
@@ -108,7 +108,7 @@ measured Dragonfly at **11.63M ops/s, p99.9 = 7.97 ms** with pipeline 120. dfly_
 at pipeline 120 pushes harder (13.5M ops/s) but with a much longer tail, so the two
 tools are not directly comparable at identical pipeline settings — dfly_bench's
 closed-loop driver keeps deeper queues. For a memtier-like tail, use a lower
-pipeline (30) or throttle with `--qps`.
+pipeline (30) or throttle with `--dfly-bench-qps`.
 
 Both tools' results share the same schema (this run is tagged `tool="dfly_bench"`),
 so a memtier GET file and a dfly_bench GET file diff with `dfbench compare`.
