@@ -6,51 +6,122 @@ import (
 )
 
 func TestSupported_Valid(t *testing.T) {
-	validPatterns := map[string]bool{"R": true, "S": true, "P": true, "G": true}
 	seen := make(map[string]bool, len(Supported))
 
 	for _, s := range Supported {
-		if s.Name == "" {
-			t.Fatal("spec with empty name")
+		// Validate is the shared source of truth for the core invariants.
+		if err := s.Validate(); err != nil {
+			t.Errorf("%s: %v", s.Name, err)
 		}
-		if s.Name != strings.ToUpper(s.Name) {
-			t.Errorf("%s: name must be upper-case", s.Name)
-		}
+		// Registry-only expectations Validate does not enforce.
 		if seen[s.Name] {
 			t.Errorf("%s: duplicate spec", s.Name)
 		}
 		seen[s.Name] = true
-
-		if s.Template == "" {
-			t.Errorf("%s: empty template", s.Name)
-		}
 		if !strings.HasPrefix(s.Template, s.Name+" ") && s.Template != s.Name {
 			t.Errorf("%s: template %q does not start with the command name", s.Name, s.Template)
 		}
-		if !validPatterns[s.KeyPattern] {
-			t.Errorf("%s: invalid key pattern %q", s.Name, s.KeyPattern)
+	}
+}
+
+func TestValidate_Rejections(t *testing.T) {
+	cases := []struct {
+		name string
+		spec CommandSpec
+	}{
+		{"empty name", CommandSpec{Template: "SET __key__ __data__", KeyPattern: "R"}},
+		{"lower-case name", CommandSpec{Name: "set", Template: "SET __key__", KeyPattern: "R"}},
+		{"empty template", CommandSpec{Name: "SET", KeyPattern: "R"}},
+		{"bad key pattern", CommandSpec{Name: "SET", Template: "SET __key__", KeyPattern: "X"}},
+		{"drains without mutates", CommandSpec{Name: "DEL", Template: "DEL __key__", KeyPattern: "R", Drains: true,
+			Preload: &PreloadSpec{Template: "SET __key__ __data__"}}},
+		{"drains without preload", CommandSpec{Name: "DEL", Template: "DEL __key__", KeyPattern: "R", Mutates: true, Drains: true}},
+		{"preload without __key__", CommandSpec{Name: "GET", Template: "GET __key__", KeyPattern: "R",
+			Preload: &PreloadSpec{Template: "SET foo __data__"}}},
+		{"multi-item preload without key-maximum", CommandSpec{Name: "LRANGE", Template: "LRANGE __key__ 0 99", KeyPattern: "R",
+			Preload: &PreloadSpec{Template: "RPUSH __key__ __data__", ItemsPerKey: 100}}},
+	}
+	for _, c := range cases {
+		if err := c.spec.Validate(); err == nil {
+			t.Errorf("%s: expected validation error, got nil", c.name)
 		}
-		if s.Drains && !s.Mutates {
-			t.Errorf("%s: drains the keyspace but is not marked mutating", s.Name)
-		}
-		if s.Drains && s.Preload == nil {
-			t.Errorf("%s: drains the keyspace but has no preload", s.Name)
-		}
-		if s.Preload != nil {
-			if s.Preload.Template == "" {
-				t.Errorf("%s: preload with empty template", s.Name)
-			}
-			if !strings.Contains(s.Preload.Template, "__key__") {
-				t.Errorf("%s: preload template %q has no __key__ placeholder", s.Name, s.Preload.Template)
-			}
-			if s.Preload.Items() < 1 {
-				t.Errorf("%s: preload Items() = %d, want >= 1", s.Name, s.Preload.Items())
-			}
-			// Multi-item preloads must bound the key range or preload
-			// cost explodes (keyMax * items ops).
-			if s.Preload.Items() > 1 && s.KeyMaximum == 0 {
-				t.Errorf("%s: preload writes %d items/key but has no KeyMaximum override", s.Name, s.Preload.Items())
-			}
+	}
+}
+
+func TestBuildCustom_Defaults(t *testing.T) {
+	spec, err := BuildCustom(CustomSpecInput{Template: "SETEX __key__ 3600 __data__"})
+	if err != nil {
+		t.Fatalf("BuildCustom: %v", err)
+	}
+	if spec.Name != "SETEX" {
+		t.Errorf("Name = %q, want SETEX (derived from template)", spec.Name)
+	}
+	if spec.KeyPattern != "R" {
+		t.Errorf("KeyPattern = %q, want default R", spec.KeyPattern)
+	}
+	if spec.Preload != nil {
+		t.Errorf("Preload = %+v, want nil when no preload template given", spec.Preload)
+	}
+}
+
+func TestBuildCustom_NameSanitizedAndUppercased(t *testing.T) {
+	spec, err := BuildCustom(CustomSpecInput{Name: "my cmd!", Template: "GET __key__"})
+	if err != nil {
+		t.Fatalf("BuildCustom: %v", err)
+	}
+	if spec.Name != "MYCMD" {
+		t.Errorf("Name = %q, want MYCMD (upper-cased, stripped of unsafe chars)", spec.Name)
+	}
+}
+
+func TestBuildCustom_DrainsImpliesMutates(t *testing.T) {
+	spec, err := BuildCustom(CustomSpecInput{
+		Template:        "DEL __key__",
+		Drains:          true,
+		PreloadTemplate: "SET __key__ __data__",
+	})
+	if err != nil {
+		t.Fatalf("BuildCustom: %v", err)
+	}
+	if !spec.Mutates {
+		t.Error("Drains should imply Mutates")
+	}
+}
+
+func TestBuildCustom_Preload(t *testing.T) {
+	spec, err := BuildCustom(CustomSpecInput{
+		Template:        "LRANGE __key__ 0 99",
+		PreloadTemplate: "RPUSH __key__ __data__",
+		PreloadItems:    100,
+		KeyMaximum:      1_000_000,
+	})
+	if err != nil {
+		t.Fatalf("BuildCustom: %v", err)
+	}
+	if spec.Preload == nil || spec.Preload.Items() != 100 {
+		t.Errorf("Preload = %+v, want template with 100 items/key", spec.Preload)
+	}
+	if spec.KeyMaximum != 1_000_000 {
+		t.Errorf("KeyMaximum = %d, want 1000000", spec.KeyMaximum)
+	}
+}
+
+func TestBuildCustom_Rejections(t *testing.T) {
+	cases := []struct {
+		name string
+		in   CustomSpecInput
+	}{
+		{"empty template", CustomSpecInput{}},
+		{"blank template", CustomSpecInput{Template: "   "}},
+		{"bad key pattern", CustomSpecInput{Template: "GET __key__", KeyPattern: "Z"}},
+		{"multi-item preload without key-maximum", CustomSpecInput{
+			Template: "LRANGE __key__ 0 99", PreloadTemplate: "RPUSH __key__ __data__", PreloadItems: 100}},
+		{"preload without __key__", CustomSpecInput{
+			Template: "GET __key__", PreloadTemplate: "SET foo __data__"}},
+	}
+	for _, c := range cases {
+		if _, err := BuildCustom(c.in); err == nil {
+			t.Errorf("%s: expected error, got nil", c.name)
 		}
 	}
 }

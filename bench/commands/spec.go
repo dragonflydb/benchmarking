@@ -153,3 +153,125 @@ func Lookup(raw string) (CommandSpec, error) {
 	}
 	return spec, nil
 }
+
+// validKeyPatterns is the set of memtier --command-key-pattern values a spec
+// may use: R (uniform random), S (sequential), P (parallel), G (gaussian).
+var validKeyPatterns = map[string]bool{"R": true, "S": true, "P": true, "G": true}
+
+// Validate checks the invariants every CommandSpec must satisfy, whether it
+// comes from the built-in registry or from user-supplied CLI flags. It is
+// the single source of truth for what makes a spec runnable.
+func (s CommandSpec) Validate() error {
+	if s.Name == "" {
+		return fmt.Errorf("command name is empty")
+	}
+	if s.Name != strings.ToUpper(s.Name) {
+		return fmt.Errorf("command name %q must be upper-case", s.Name)
+	}
+	if s.Template == "" {
+		return fmt.Errorf("%s: empty template", s.Name)
+	}
+	if !validKeyPatterns[s.KeyPattern] {
+		return fmt.Errorf("%s: invalid key pattern %q (want one of R, S, P, G)", s.Name, s.KeyPattern)
+	}
+	if s.Drains && !s.Mutates {
+		return fmt.Errorf("%s: drains the keyspace but is not marked mutating", s.Name)
+	}
+	if s.Drains && s.Preload == nil {
+		return fmt.Errorf("%s: drains the keyspace but has no preload", s.Name)
+	}
+	if s.Preload != nil {
+		if s.Preload.Template == "" {
+			return fmt.Errorf("%s: preload with empty template", s.Name)
+		}
+		if !strings.Contains(s.Preload.Template, "__key__") {
+			return fmt.Errorf("%s: preload template %q has no __key__ placeholder", s.Name, s.Preload.Template)
+		}
+		if s.Preload.Items() < 1 {
+			return fmt.Errorf("%s: preload Items() = %d, want >= 1", s.Name, s.Preload.Items())
+		}
+		// Multi-item preloads must bound the key range or the preload cost
+		// explodes (keyMax * items ops against the default 100M range).
+		if s.Preload.Items() > 1 && s.KeyMaximum == 0 {
+			return fmt.Errorf("%s: preload writes %d items/key but has no key-maximum override "+
+				"(set --command-key-maximum)", s.Name, s.Preload.Items())
+		}
+	}
+	return nil
+}
+
+// CustomSpecInput carries the raw, CLI-provided fields for a user-defined
+// command spec. BuildCustom fills in defaults and validates the result.
+type CustomSpecInput struct {
+	Name            string
+	Template        string
+	KeyPattern      string
+	Mutates         bool
+	Drains          bool
+	PreloadTemplate string
+	PreloadItems    int
+	KeyMaximum      int
+}
+
+// BuildCustom assembles a CommandSpec from CLI-provided fields, applying
+// defaults (name derived from the template's first word, key pattern R,
+// Drains implying Mutates) and validating the result. It lets run-commands
+// benchmark a command that isn't in the built-in registry.
+func BuildCustom(in CustomSpecInput) (CommandSpec, error) {
+	template := strings.TrimSpace(in.Template)
+	if template == "" {
+		return CommandSpec{}, fmt.Errorf("custom command needs a non-empty --command-template")
+	}
+
+	name := sanitizeName(in.Name)
+	if name == "" {
+		name = sanitizeName(firstToken(template))
+	}
+	if name == "" {
+		return CommandSpec{}, fmt.Errorf("could not derive a command name from template %q; pass --command-name", template)
+	}
+
+	keyPattern := strings.ToUpper(strings.TrimSpace(in.KeyPattern))
+	if keyPattern == "" {
+		keyPattern = "R"
+	}
+
+	spec := CommandSpec{
+		Name:       name,
+		Template:   template,
+		KeyPattern: keyPattern,
+		Mutates:    in.Mutates || in.Drains,
+		Drains:     in.Drains,
+		KeyMaximum: in.KeyMaximum,
+	}
+	if pt := strings.TrimSpace(in.PreloadTemplate); pt != "" {
+		spec.Preload = &PreloadSpec{Template: pt, ItemsPerKey: in.PreloadItems}
+	}
+
+	if err := spec.Validate(); err != nil {
+		return CommandSpec{}, err
+	}
+	return spec, nil
+}
+
+// firstToken returns the first whitespace-delimited word of s.
+func firstToken(s string) string {
+	fields := strings.Fields(s)
+	if len(fields) == 0 {
+		return ""
+	}
+	return fields[0]
+}
+
+// sanitizeName upper-cases the command name and strips it to characters safe
+// for result labels and file paths (labels look like "<engine>-<name>-t1").
+func sanitizeName(raw string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(strings.TrimSpace(raw)) {
+		switch {
+		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_', r == '-':
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
