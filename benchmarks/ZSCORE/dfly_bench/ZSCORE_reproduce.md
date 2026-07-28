@@ -28,9 +28,10 @@ dfbench run-commands-dfly \
 
 ### Expected results:
 
-  ZSCORE
-  Engine      Throughput (median)   p50        p99        p99.9       Avg Latency
-  ──────      ───────────────────   ───        ───        ─────       ───────────
-  dragonfly   9.10M ops/s           0.483 ms   0.996 ms   2.325 ms    0.509 ms
-  redis       692.7K ops/s          6.796 ms   7.992 ms   13.916 ms   6.916 ms
-  valkey      910.4K ops/s          5.434 ms   6.000 ms   6.902 ms    5.259 ms
+**ZSCORE**
+
+| Engine    | Throughput (median) | p50      | p99      | p99.9     | Avg Latency |
+| --------- | ------------------- | -------- | -------- | --------- | ----------- |
+| dragonfly | 9.10M ops/s         | 0.483 ms | 0.996 ms | 2.325 ms  | 0.509 ms    |
+| redis     | 692.7K ops/s        | 6.796 ms | 7.992 ms | 13.916 ms | 6.916 ms    |
+| valkey    | 910.4K ops/s        | 5.434 ms | 6.000 ms | 6.902 ms  | 5.259 ms    |
