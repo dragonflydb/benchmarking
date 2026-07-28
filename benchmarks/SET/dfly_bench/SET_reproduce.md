@@ -47,15 +47,15 @@ instance types must have capacity in the chosen AZ.
 dfbench run-commands-dfly --id maxqps2 --engines dragonfly,redis,valkey --command SET \
   --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz \
   --dragonfly_num_shards 16 --dragonfly_conn_use_incoming_cpu=true \
-  --key-maximum 100000000 --key-dist U \
+  --key-maximum 100000000 --dfly-bench-key-dist U \
   --dfly-bench-threads 32 --dfly-bench-conns 5 --dfly-bench-pipeline 30 --dfly-bench-data-size 128 \
-  --qps 0 --test-time 300 --warmup-time 10 --trials 1 \
+  --dfly-bench-qps 0 --test-time 300 --warmup-time 10 --trials 1 \
   --redis_io_threads 8 --valkey_io_threads 8
 ```
 
 ## Results
 
-Latest 3-engine run (benchmark `20260721-115805`, pipeline 30, `--qps 0`, 160
+Latest 3-engine run (benchmark `20260721-115805`, pipeline 30, `--dfly-bench-qps 0`, 160
 connections, 1 x 300s trial, value size 128B).
 
 | Engine | Throughput (median) | p50 | p99 | p99.9 | Avg latency |

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -102,6 +103,14 @@ marked approximate in the output.`,
 			if keyMaximum <= 0 {
 				return fmt.Errorf("--key-maximum must be > 0, got %d", keyMaximum)
 			}
+			// num_shards must be stated explicitly (via the flag or its
+			// deprecated alias) so a config never hides the shard count
+			// behind a silent auto default.
+			if slices.Contains(engines, "dragonfly") &&
+				!cmd.Flags().Changed("dragonfly_num_shards") && !cmd.Flags().Changed("num-shards") {
+				return fmt.Errorf("--dragonfly_num_shards is required when benchmarking dragonfly; " +
+					"pass an explicit value (-1 auto-derives VCPUS - 2*NUM_RX_QUEUES on the server, 0 uses Dragonfly's default, >0 sets it explicitly)")
+			}
 			// Resolve engine-specific tuning: the engine-prefixed flag wins,
 			// else the deprecated shared alias, else the default.
 			tuning, err := resolveEngineTuning(cmd.Flags())
@@ -157,7 +166,7 @@ marked approximate in the output.`,
 
 	// Dragonfly-specific tuning (ignored by Redis/Valkey).
 	f.IntVar(&dflyNumShards, "dragonfly_num_shards", -1,
-		"Dragonfly --num_shards: -1 auto-derives VCPUS - 2*NUM_RX_QUEUES on the server (keeps shards off the network-I/O CPUs), 0 uses Dragonfly's default (one shard per proactor), >0 sets it explicitly.")
+		"Dragonfly --num_shards (required when benchmarking dragonfly): -1 auto-derives VCPUS - 2*NUM_RX_QUEUES on the server (keeps shards off the network-I/O CPUs), 0 uses Dragonfly's default (one shard per proactor), >0 sets it explicitly.")
 	f.BoolVar(&dflyConnIncoming, "dragonfly_conn_use_incoming_cpu", true,
 		"Run Dragonfly with --conn_use_incoming_cpu so each connection's I/O runs on the CPU that received its NIC interrupt. Pair with 'dfbench setup --tune-network'. Disable with =false.")
 	f.StringVar(&dflyVersion, "dragonfly_version", "",

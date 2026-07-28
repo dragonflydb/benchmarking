@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -93,6 +94,10 @@ compare'.`,
 			if keyMaximum <= 0 {
 				return fmt.Errorf("--key-maximum must be > 0, got %d", keyMaximum)
 			}
+			if slices.Contains(engines, "dragonfly") && !cmd.Flags().Changed("dragonfly_num_shards") {
+				return fmt.Errorf("--dragonfly_num_shards is required when benchmarking dragonfly; " +
+					"pass an explicit value (-1 auto-derives VCPUS - 2*NUM_RX_QUEUES on the server, 0 uses Dragonfly's default, >0 sets it explicitly)")
+			}
 			tuning, err := resolveEngineTuning(cmd.Flags())
 			if err != nil {
 				return err
@@ -152,9 +157,16 @@ compare'.`,
 	_ = f.MarkDeprecated("dfly-data-size", "use --dfly-bench-data-size")
 	f.IntVar(&keyMaximum, "key-maximum", 100_000_000,
 		"Key range (--key_maximum). Size it to 30-90% of server memory. Commands with multi-item structured preloads use a built-in 1M-key range instead.")
-	f.StringVar(&keyDist, "key-dist", "U",
+	f.StringVar(&keyDist, "dfly-bench-key-dist", "U",
 		"dfly_bench --key_dist for the measured pass: U (uniform, the memtier random equivalent), N (normal), Z (zipfian), S (sequential)")
-	f.IntVar(&qps, "qps", 0, "dfly_bench --qps per connection; 0 means closed-loop max load (coordinated omission)")
+	f.IntVar(&qps, "dfly-bench-qps", 0, "dfly_bench --qps per connection; 0 means closed-loop max load (coordinated omission)")
+
+	// Deprecated pre-prefix aliases: keep old commands working. Hidden from
+	// help and print a deprecation notice when used.
+	f.StringVar(&keyDist, "key-dist", "U", "Deprecated alias for --dfly-bench-key-dist")
+	f.IntVar(&qps, "qps", 0, "Deprecated alias for --dfly-bench-qps")
+	_ = f.MarkDeprecated("key-dist", "use --dfly-bench-key-dist")
+	_ = f.MarkDeprecated("qps", "use --dfly-bench-qps")
 	f.IntVar(&testTime, "test-time", 300, "Seconds of measured load per trial")
 	f.IntVar(&warmupTime, "warmup-time", 10, "Seconds of discarded warmup load per (engine, command); 0 disables")
 	f.IntVar(&trials, "trials", 3, "Number of measured trials per (engine, command) (>=1)")
@@ -163,7 +175,7 @@ compare'.`,
 
 	// Dragonfly-specific server tuning (ignored by Redis/Valkey).
 	f.IntVar(&dflyNumShards, "dragonfly_num_shards", -1,
-		"Dragonfly --num_shards: -1 auto-derives VCPUS - 2*NUM_RX_QUEUES on the server, 0 uses Dragonfly's default, >0 sets it explicitly.")
+		"Dragonfly --num_shards (required when benchmarking dragonfly): -1 auto-derives VCPUS - 2*NUM_RX_QUEUES on the server, 0 uses Dragonfly's default, >0 sets it explicitly.")
 	f.BoolVar(&dflyConnIncoming, "dragonfly_conn_use_incoming_cpu", true,
 		"Run Dragonfly with --conn_use_incoming_cpu. Pair with 'dfbench setup --tune-network'. Disable with =false.")
 	f.StringVar(&dflyVersion, "dragonfly_version", "",
