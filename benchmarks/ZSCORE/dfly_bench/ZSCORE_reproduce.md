@@ -1,5 +1,6 @@
 ### Test run:
 
+```
 dfbench run-commands-dfly \
   --id maxqps2 --engines dragonfly,redis,valkey \
   \
@@ -14,6 +15,7 @@ dfbench run-commands-dfly \
   \
   --dragonfly_version s3://df-use1-pub/v2/dragonfly-aarch64.tar.gz \
   --dragonfly_num_shards 16
+```
 
 ### Expected results:
 

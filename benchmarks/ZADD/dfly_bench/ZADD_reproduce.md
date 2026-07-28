@@ -1,5 +1,6 @@
 ### Test run:
 
+```
 dfbench run-commands-dfly \
   --id maxqps2 --engines dragonfly,redis,valkey \
   \
@@ -14,6 +15,7 @@ dfbench run-commands-dfly \
   --dragonfly_num_shards 16 --dragonfly_conn_use_incoming_cpu=true \
   \
   --redis_io_threads 8 --valkey_io_threads 8
+```
 
 ### Expected results:
 
