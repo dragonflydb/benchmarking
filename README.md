@@ -580,13 +580,14 @@ the redirected file is a single well-formed payload.
 ### `run-commands`
 
 Benchmark one Redis command against an existing setup. Requires `--id`
-and `--command`; writes to `~/.dfbench/runs/<id>/commands/<timestamp>/`.
+and either `--command` (a built-in command) or `--command-template` (a
+custom one); writes to `~/.dfbench/runs/<id>/commands/<timestamp>/`.
 Run it once per command you want to profile.
 
 | Flag | Default | Notes |
 | ---- | ------- | ----- |
 | `--id` | (required) | Setup previously created by `dfbench setup`. |
-| `--command` | (required) | Single command name, e.g. `SET`, `GET`, `LRANGE`. See the supported list above. |
+| `--command` | (one of --command / --command-template) | Single built-in command name, e.g. `SET`, `GET`, `LRANGE`. See the supported list above. Mutually exclusive with `--command-template`. |
 | `--engines` | `dragonfly,redis,valkey` | Subset of the setup's installed engines. |
 | `--memtier-threads` | `32` | Total concurrent connections = threads * clients. |
 | `--memtier-clients` | `5` | Clients per thread. |
@@ -613,6 +614,37 @@ dfbench run-commands --id percmd \
   --engines dragonfly \
   --command GET --dragonfly_num_shards -1 \
   --key-maximum 1000000 --test-time 15 --trials 1
+```
+
+#### Custom commands
+
+To benchmark a command that isn't in the built-in registry, replace
+`--command <name>` with `--command-template` (the two are mutually
+exclusive). The template uses memtier's arbitrary-command form with the
+same `__key__` / `__data__` placeholders as the built-in specs
+(`__data__` is filled from `--memtier-data-size`).
+
+| Flag | Default | Notes |
+| ---- | ------- | ----- |
+| `--command-template` | `""` | Custom command, e.g. `"SETEX __key__ 3600 __data__"`. Mutually exclusive with `--command`. |
+| `--command-name` | first word of the template | Label used in output files and `results.json`. |
+| `--memtier-command-key-pattern` | `R` | memtier `--command-key-pattern` for the measured pass: `R` (random), `S` (sequential), `P` (parallel), `G` (gaussian). memtier-specific, so it carries the `--memtier-` prefix; the dfly variant uses `--dfly-bench-key-dist` instead. |
+| `--command-mutates` | `false` | Mark the command as mutating: flush + re-preload before every trial. |
+| `--command-drains` | `false` | Mark the command as draining preloaded data (like `DEL`, `LPOP`); implies `--command-mutates` and flags results approximate. |
+| `--preload-template` | `""` | Optional preload command, e.g. `"SET __key__ __data__"`; must contain `__key__`. |
+| `--preload-items` | `1` | Items written per key by the preload (list/set/zset cardinality). |
+| `--command-key-maximum` | `0` (use `--key-maximum`) | Per-command key range override. Required when `--preload-items > 1` so a multi-item preload doesn't run against the full 100M range. |
+
+Example - a mutating custom command (`SETEX`) and a read command
+(`GETRANGE`) preloaded with plain strings:
+
+```bash
+dfbench run-commands --id percmd --engines dragonfly --dragonfly_num_shards -1 \
+  --command-template "SETEX __key__ 3600 __data__" --command-name SETEX --command-mutates
+
+dfbench run-commands --id percmd --engines dragonfly --dragonfly_num_shards -1 \
+  --command-template "GETRANGE __key__ 0 50" --command-name GETRANGE \
+  --preload-template "SET __key__ __data__"
 ```
 
 Budget note: one run is roughly (engines) x (trials x test-time +
@@ -667,7 +699,8 @@ server; they are unrelated.
 | Flag | Default | Notes |
 | ---- | ------- | ----- |
 | `--id` | (required) | Setup previously created by `dfbench setup`. |
-| `--command` | (required) | Single command name, e.g. `SET`, `GET`, `LRANGE`. |
+| `--command` | (one of --command / --command-template) | Single built-in command name, e.g. `SET`, `GET`, `LRANGE`. Mutually exclusive with `--command-template`. |
+| `--command-template` (+ `--command-name`, `--command-mutates`, `--command-drains`, `--preload-template`, `--preload-items`, `--command-key-maximum`) | (see [Custom commands](#custom-commands)) | Define a command not in the registry. Same workload flags as `run-commands`. There is no key-pattern flag here (that is memtier-specific); the measured distribution comes from `--dfly-bench-key-dist`. |
 | `--engines` | `dragonfly` | Subset of the setup's installed engines (`dfly_bench` speaks RESP, so Redis/Valkey work too). |
 | `--dfly-bench-threads` | `32` | `dfly_bench --proactor_threads` (analogous to memtier threads). Total connections = threads * conns. |
 | `--dfly-bench-conns` | `5` | `dfly_bench -c`, connections per thread (analogous to memtier clients). |

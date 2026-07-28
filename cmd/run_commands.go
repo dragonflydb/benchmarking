@@ -38,6 +38,16 @@ func newRunCommandsCommand() *cobra.Command {
 		distinctSeed bool
 		output       string
 
+		// Custom command spec (alternative to --command; see spec.go).
+		commandTemplate   string
+		commandName       string
+		commandKeyPattern string
+		commandMutates    bool
+		commandDrains     bool
+		preloadTemplate   string
+		preloadItems      int
+		commandKeyMaximum int
+
 		// Dragonfly-specific tuning.
 		dflyNumShards    int
 		dflyConnIncoming bool
@@ -87,9 +97,18 @@ marked approximate in the output.`,
 			if !ok {
 				return fmt.Errorf("invalid --engines value %q: must be comma-separated list of dragonfly,redis,valkey", enginesFlag)
 			}
-			spec, err := commands.Lookup(commandFlag)
+			spec, err := resolveCommandSpec(cmd.Flags(), commandFlag, commands.CustomSpecInput{
+				Name:            commandName,
+				Template:        commandTemplate,
+				KeyPattern:      commandKeyPattern,
+				Mutates:         commandMutates,
+				Drains:          commandDrains,
+				PreloadTemplate: preloadTemplate,
+				PreloadItems:    preloadItems,
+				KeyMaximum:      commandKeyMaximum,
+			})
 			if err != nil {
-				return fmt.Errorf("invalid --command: %w", err)
+				return err
 			}
 			if trials < 1 {
 				return fmt.Errorf("--trials must be >= 1, got %d", trials)
@@ -149,7 +168,29 @@ marked approximate in the output.`,
 	f.StringVar(&enginesFlag, "engines", "dragonfly,redis,valkey",
 		"Comma-separated list of engines to benchmark (must be a subset of the setup's installed engines)")
 	f.StringVar(&commandFlag, "command", "",
-		"Command to benchmark (required), one of: "+strings.Join(commands.SupportedNames(), ","))
+		"Command to benchmark, one of: "+strings.Join(commands.SupportedNames(), ",")+
+			". Not required when --command-template is given.")
+
+	// Custom command spec: define a command not in the built-in registry.
+	// Mutually exclusive with --command.
+	f.StringVar(&commandTemplate, "command-template", "",
+		"Custom command in memtier arbitrary-command form, e.g. \"SETEX __key__ 3600 __data__\". "+
+			"Fills __key__/__data__ like the built-in commands. Mutually exclusive with --command.")
+	f.StringVar(&commandName, "command-name", "",
+		"Label for the custom command (defaults to the first word of --command-template); used in output files and results.")
+	f.StringVar(&commandKeyPattern, "memtier-command-key-pattern", "R",
+		"memtier --command-key-pattern for a custom --command-template's measured pass: R (random), S (sequential), P (parallel), G (gaussian). Only used with --command-template.")
+	f.BoolVar(&commandMutates, "command-mutates", false,
+		"Mark the custom command as mutating the keyspace: flush + re-preload before every trial.")
+	f.BoolVar(&commandDrains, "command-drains", false,
+		"Mark the custom command as draining preloaded data (DEL, LPOP, ...); implies --command-mutates and marks results approximate.")
+	f.StringVar(&preloadTemplate, "preload-template", "",
+		"Optional preload command for the custom command, e.g. \"SET __key__ __data__\"; must contain __key__.")
+	f.IntVar(&preloadItems, "preload-items", 1,
+		"Items written per key by --preload-template (list/set/zset cardinality).")
+	f.IntVar(&commandKeyMaximum, "command-key-maximum", 0,
+		"Per-command key range override for the custom command (0 = use --key-maximum). Required when --preload-items > 1.")
+
 	f.IntVar(&threads, "memtier-threads", 32, "Number of memtier threads")
 	f.IntVar(&clients, "memtier-clients", 5, "Number of clients per memtier thread")
 	f.IntVar(&pipeline, "memtier-pipeline", 20, "Requests pipelined per response wait")
@@ -196,6 +237,36 @@ marked approximate in the output.`,
 	f.StringVar(&output, "output", "table", "Stdout format: table|json|csv (results.json is always written)")
 
 	return cmd
+}
+
+// resolveCommandSpec picks between a built-in registry command (--command)
+// and a fully custom spec (--command-template). The two are mutually
+// exclusive and exactly one must be provided. Shared by run-commands and
+// run-commands-dfly.
+func resolveCommandSpec(f *pflag.FlagSet, commandFlag string, custom commands.CustomSpecInput) (commands.CommandSpec, error) {
+	hasName := strings.TrimSpace(commandFlag) != ""
+	hasTemplate := f.Changed("command-template") || strings.TrimSpace(custom.Template) != ""
+
+	switch {
+	case hasName && hasTemplate:
+		return commands.CommandSpec{}, fmt.Errorf("--command and --command-template are mutually exclusive; pass only one")
+	case hasTemplate:
+		spec, err := commands.BuildCustom(custom)
+		if err != nil {
+			return commands.CommandSpec{}, fmt.Errorf("invalid custom command: %w", err)
+		}
+		return spec, nil
+	case hasName:
+		spec, err := commands.Lookup(commandFlag)
+		if err != nil {
+			return commands.CommandSpec{}, fmt.Errorf("invalid --command: %w", err)
+		}
+		return spec, nil
+	default:
+		return commands.CommandSpec{}, fmt.Errorf(
+			"provide either --command <name> (one of: %s) or --command-template",
+			strings.Join(commands.SupportedNames(), ", "))
+	}
 }
 
 // engineTuning holds the per-engine tuning knobs resolved from the

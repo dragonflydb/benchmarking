@@ -40,6 +40,15 @@ func newRunCommandsDflyCommand() *cobra.Command {
 		dflyBenchRef string
 		output       string
 
+		// Custom command spec (alternative to --command; see spec.go).
+		commandTemplate   string
+		commandName       string
+		commandMutates    bool
+		commandDrains     bool
+		preloadTemplate   string
+		preloadItems      int
+		commandKeyMaximum int
+
 		// Dragonfly-specific server tuning (identical to run-commands).
 		dflyNumShards    int
 		dflyConnIncoming bool
@@ -78,9 +87,20 @@ compare'.`,
 			if !ok {
 				return fmt.Errorf("invalid --engines value %q: must be comma-separated list of dragonfly,redis,valkey", enginesFlag)
 			}
-			spec, err := commands.Lookup(commandFlag)
+			// No KeyPattern here: dfly_bench drives the measured distribution
+			// via --dfly-bench-key-dist, not memtier's key pattern. BuildCustom
+			// defaults the (unused) spec KeyPattern to R.
+			spec, err := resolveCommandSpec(cmd.Flags(), commandFlag, commands.CustomSpecInput{
+				Name:            commandName,
+				Template:        commandTemplate,
+				Mutates:         commandMutates,
+				Drains:          commandDrains,
+				PreloadTemplate: preloadTemplate,
+				PreloadItems:    preloadItems,
+				KeyMaximum:      commandKeyMaximum,
+			})
 			if err != nil {
-				return fmt.Errorf("invalid --command: %w", err)
+				return err
 			}
 			if trials < 1 {
 				return fmt.Errorf("--trials must be >= 1, got %d", trials)
@@ -136,7 +156,26 @@ compare'.`,
 	f.StringVar(&enginesFlag, "engines", "dragonfly",
 		"Comma-separated list of engines to benchmark (must be a subset of the setup's installed engines)")
 	f.StringVar(&commandFlag, "command", "",
-		"Command to benchmark (required), one of: "+strings.Join(commands.SupportedNames(), ","))
+		"Command to benchmark, one of: "+strings.Join(commands.SupportedNames(), ",")+
+			". Not required when --command-template is given.")
+
+	// Custom command spec: define a command not in the built-in registry.
+	// Mutually exclusive with --command.
+	f.StringVar(&commandTemplate, "command-template", "",
+		"Custom command in dfly_bench arbitrary-command form, e.g. \"SETEX __key__ 3600 __data__\". "+
+			"Fills __key__/__data__ like the built-in commands. Mutually exclusive with --command.")
+	f.StringVar(&commandName, "command-name", "",
+		"Label for the custom command (defaults to the first word of --command-template); used in output files and results.")
+	f.BoolVar(&commandMutates, "command-mutates", false,
+		"Mark the custom command as mutating the keyspace: flush + re-preload before every trial.")
+	f.BoolVar(&commandDrains, "command-drains", false,
+		"Mark the custom command as draining preloaded data (DEL, LPOP, ...); implies --command-mutates and marks results approximate.")
+	f.StringVar(&preloadTemplate, "preload-template", "",
+		"Optional preload command for the custom command, e.g. \"SET __key__ __data__\"; must contain __key__.")
+	f.IntVar(&preloadItems, "preload-items", 1,
+		"Items written per key by --preload-template (list/set/zset cardinality).")
+	f.IntVar(&commandKeyMaximum, "command-key-maximum", 0,
+		"Per-command key range override for the custom command (0 = use --key-maximum). Required when --preload-items > 1.")
 	// dfly_bench (client load generator) flags. Named --dfly-bench-* to make
 	// it explicit these tune the dfly_bench tool, not the Dragonfly server
 	// (--dragonfly_*), and to parallel run-commands' --memtier-* flags.
