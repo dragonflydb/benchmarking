@@ -28,11 +28,12 @@ dfbench run-commands-dfly \
 
 ### Expected results:
 
-  HSET
-  Engine      Throughput (median)   p50        p99         p99.9       Avg Latency
-  ──────      ───────────────────   ───        ───         ─────       ───────────
-  dragonfly   7.99M ops/s           0.507 ms   1.985 ms    7.332 ms    0.583 ms
-  redis       638.5K ops/s          6.839 ms   11.613 ms   18.655 ms   7.503 ms
-  valkey      704.0K ops/s          6.573 ms   13.470 ms   17.760 ms   6.804 ms
+**HSET**
+
+| Engine    | Throughput (median) | p50      | p99       | p99.9     | Avg Latency |
+| --------- | ------------------- | -------- | --------- | --------- | ----------- |
+| dragonfly | 7.99M ops/s         | 0.507 ms | 1.985 ms  | 7.332 ms  | 0.583 ms    |
+| redis     | 638.5K ops/s        | 6.839 ms | 11.613 ms | 18.655 ms | 7.503 ms    |
+| valkey    | 704.0K ops/s        | 6.573 ms | 13.470 ms | 17.760 ms | 6.804 ms    |
 
 
