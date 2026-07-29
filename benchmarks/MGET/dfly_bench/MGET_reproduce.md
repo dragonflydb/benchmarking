@@ -27,9 +27,22 @@ dfbench run-commands-dfly \
 
 ### Expected results:
 
-  MGET
-  Engine      Throughput (median)   p50        p99        p99.9      Avg Latency
-  ──────      ───────────────────   ───        ───        ─────      ───────────
-  dragonfly   8.09M ops/s           0.549 ms   1.114 ms   1.432 ms   0.570 ms
-  redis       1.37M ops/s           3.408 ms   6.658 ms   7.939 ms   3.478 ms
-  valkey      1.49M ops/s           2.754 ms   8.701 ms   9.487 ms   3.211 ms
+**MGET**
+
+| Engine    | Throughput (median) | p50      | p99      | p99.9    | Avg Latency |
+| --------- | ------------------- | -------- | -------- | -------- | ----------- |
+| dragonfly | 8.09M ops/s         | 0.549 ms | 1.114 ms | 1.432 ms | 0.570 ms    |
+| redis     | 1.37M ops/s         | 3.408 ms | 6.658 ms | 7.939 ms | 3.478 ms    |
+| valkey    | 1.49M ops/s         | 2.754 ms | 8.701 ms | 9.487 ms | 3.211 ms    |
+
+### Optional improvement:
+
+increasing --dfly-bench-conns from 5 to 7:
+
+increases throughput a little but, but also almost double p99.9 latency
+
+**MGET**
+
+| Engine    | Throughput (median) | p50      | p99      | p99.9    | Avg Latency |
+| --------- | ------------------- | -------- | -------- | -------- | ----------- |
+| dragonfly | 8.58M ops/s         | 0.715 ms | 1.667 ms | 2.920 ms | 0.756 ms    |
