@@ -1,5 +1,12 @@
 # dfbench
 
+<p align="center">
+  <a href="https://dragonflydb.io">
+    <img  src="/.github/images/logo-full.svg"
+      width="284" border="0" alt="Dragonfly">
+  </a>
+</p>
+
 Benchmark Dragonfly, Redis, and Valkey on real AWS infrastructure with
 one command, or drive a long-lived benchmark environment across many
 runs.
