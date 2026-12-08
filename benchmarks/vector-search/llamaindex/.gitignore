@@ -1,0 +1,23 @@
+# Dataset (prepare_data.py downloads and writes it)
+data/
+
+# Your own run outputs. Published results live in published/.
+results/
+results-*/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# AWS run state and the generated SSH key (ec2.sh)
+.ec2-state/
+*.pem
+
+# OS and editor
+.DS_Store
+.idea/
+.vscode/
+
+# Local settings for ec2.sh
+.env

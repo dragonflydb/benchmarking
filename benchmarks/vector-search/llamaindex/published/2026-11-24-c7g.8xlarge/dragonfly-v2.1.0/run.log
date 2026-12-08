@@ -1,0 +1,164 @@
+== dragonfly flat n=500000 image=docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0
+  encoding 500000 HSETs
+  run 1: ingest 1.42s (HSET 1.42s), used 2.85 GiB, rss 2.72 GiB
+  run 2: ingest 1.42s (HSET 1.42s), used 2.85 GiB, rss 2.72 GiB
+  run 3: ingest 1.43s (HSET 1.43s), used 2.85 GiB, rss 2.72 GiB
+  run 4: ingest 1.41s (HSET 1.41s), used 2.85 GiB, rss 2.72 GiB
+  run 5: ingest 1.44s (HSET 1.44s), used 2.85 GiB, rss 2.72 GiB
+  run 6: ingest 1.43s (HSET 1.43s), used 2.85 GiB, rss 2.72 GiB
+  run 7: ingest 1.41s (HSET 1.41s), used 2.85 GiB, rss 2.72 GiB
+  run 8: ingest 1.43s (HSET 1.43s), used 2.85 GiB, rss 2.72 GiB
+  run 9: ingest 1.41s (HSET 1.41s), used 2.85 GiB, rss 2.72 GiB
+  run 10: ingest 1.43s (HSET 1.43s), used 2.85 GiB, rss 2.72 GiB
+  flat none c=1 run 1: 254.3 ops/s
+  flat none c=1 run 2: 255.3 ops/s
+  flat none c=1 run 3: 254.4 ops/s
+  flat none c=1 run 4: 253.4 ops/s
+  flat none c=1 run 5: 253.1 ops/s
+  flat none c=1 run 6: 253.2 ops/s
+  flat none c=1 run 7: 252.7 ops/s
+  flat none c=1 run 8: 251.4 ops/s
+  flat none c=1 run 9: 248.3 ops/s
+  flat none c=1 run 10: 251.1 ops/s
+  flat none c=32 run 1: 285.1 ops/s
+  flat none c=32 run 2: 285.6 ops/s
+  flat none c=32 run 3: 285.0 ops/s
+  flat none c=32 run 4: 284.3 ops/s
+  flat none c=32 run 5: 285.3 ops/s
+  flat none c=32 run 6: 286.0 ops/s
+  flat none c=32 run 7: 287.2 ops/s
+  flat none c=32 run 8: 287.6 ops/s
+  flat none c=32 run 9: 286.6 ops/s
+  flat none c=32 run 10: 286.2 ops/s
+  flat none c=256 run 1: 284.0 ops/s
+  flat none c=256 run 2: 286.1 ops/s
+  flat none c=256 run 3: 286.7 ops/s
+  flat none c=256 run 4: 284.0 ops/s
+  flat none c=256 run 5: 285.2 ops/s
+  flat none c=256 run 6: 284.9 ops/s
+  flat none c=256 run 7: 285.9 ops/s
+  flat none c=256 run 8: 286.1 ops/s
+  flat none c=256 run 9: 283.6 ops/s
+  flat none c=256 run 10: 284.3 ops/s
+  flat narrow c=1 run 1: 2240.4 ops/s
+  flat narrow c=1 run 2: 2254.0 ops/s
+  flat narrow c=1 run 3: 2259.4 ops/s
+  flat narrow c=1 run 4: 2244.2 ops/s
+  flat narrow c=1 run 5: 2251.1 ops/s
+  flat narrow c=1 run 6: 2262.0 ops/s
+  flat narrow c=1 run 7: 2275.3 ops/s
+  flat narrow c=1 run 8: 2248.2 ops/s
+  flat narrow c=1 run 9: 2270.7 ops/s
+  flat narrow c=1 run 10: 2262.2 ops/s
+  flat narrow c=32 run 1: 5348.1 ops/s
+  flat narrow c=32 run 2: 5355.9 ops/s
+  flat narrow c=32 run 3: 5356.3 ops/s
+  flat narrow c=32 run 4: 5341.8 ops/s
+  flat narrow c=32 run 5: 5359.1 ops/s
+  flat narrow c=32 run 6: 5347.2 ops/s
+  flat narrow c=32 run 7: 5347.9 ops/s
+  flat narrow c=32 run 8: 5367.1 ops/s
+  flat narrow c=32 run 9: 5354.8 ops/s
+  flat narrow c=32 run 10: 5337.3 ops/s
+  flat narrow c=256 run 1: 5425.7 ops/s
+  flat narrow c=256 run 2: 5446.2 ops/s
+  flat narrow c=256 run 3: 5410.3 ops/s
+  flat narrow c=256 run 4: 5415.2 ops/s
+  flat narrow c=256 run 5: 5451.1 ops/s
+  flat narrow c=256 run 6: 5431.7 ops/s
+  flat narrow c=256 run 7: 5398.2 ops/s
+  flat narrow c=256 run 8: 5422.1 ops/s
+  flat narrow c=256 run 9: 5430.3 ops/s
+  flat narrow c=256 run 10: 5416.2 ops/s
+  replica run 1: data sync 5.55s, index ready 5.55s
+  replica run 2: data sync 5.53s, index ready 5.53s
+  replica run 3: data sync 5.52s, index ready 5.52s
+  replica run 4: data sync 5.48s, index ready 5.48s
+  replica run 5: data sync 5.50s, index ready 5.50s
+  replica run 6: data sync 5.50s, index ready 5.50s
+  replica run 7: data sync 5.55s, index ready 5.55s
+  replica run 8: data sync 5.53s, index ready 5.53s
+  replica run 9: data sync 5.53s, index ready 5.53s
+  replica run 10: data sync 5.55s, index ready 5.55s
+== dragonfly hnsw n=500000 image=docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0
+  encoding 500000 HSETs
+  run 1: ingest 36.72s (HSET 36.72s), used 1.84 GiB, rss 2.10 GiB
+  run 2: ingest 36.65s (HSET 36.64s), used 1.84 GiB, rss 2.11 GiB
+  run 3: ingest 36.73s (HSET 36.73s), used 1.84 GiB, rss 2.10 GiB
+  run 4: ingest 36.85s (HSET 36.85s), used 1.84 GiB, rss 2.11 GiB
+  run 5: ingest 36.74s (HSET 36.74s), used 1.84 GiB, rss 2.11 GiB
+  run 6: ingest 36.83s (HSET 36.83s), used 1.84 GiB, rss 2.11 GiB
+  run 7: ingest 36.83s (HSET 36.83s), used 1.84 GiB, rss 2.11 GiB
+  run 8: ingest 36.69s (HSET 36.69s), used 1.84 GiB, rss 2.11 GiB
+  run 9: ingest 36.67s (HSET 36.67s), used 1.84 GiB, rss 2.11 GiB
+  run 10: ingest 36.67s (HSET 36.67s), used 1.84 GiB, rss 2.11 GiB
+  hnsw none c=1 run 1: 2571.9 ops/s
+  hnsw none c=1 run 2: 2569.2 ops/s
+  hnsw none c=1 run 3: 2605.7 ops/s
+  hnsw none c=1 run 4: 2609.3 ops/s
+  hnsw none c=1 run 5: 2559.6 ops/s
+  hnsw none c=1 run 6: 2574.6 ops/s
+  hnsw none c=1 run 7: 2581.8 ops/s
+  hnsw none c=1 run 8: 2592.9 ops/s
+  hnsw none c=1 run 9: 2547.2 ops/s
+  hnsw none c=1 run 10: 2573.0 ops/s
+  hnsw none c=32 run 1: 29930.2 ops/s
+  hnsw none c=32 run 2: 29595.8 ops/s
+  hnsw none c=32 run 3: 29855.6 ops/s
+  hnsw none c=32 run 4: 29757.5 ops/s
+  hnsw none c=32 run 5: 29792.0 ops/s
+  hnsw none c=32 run 6: 29738.9 ops/s
+  hnsw none c=32 run 7: 29800.6 ops/s
+  hnsw none c=32 run 8: 29539.9 ops/s
+  hnsw none c=32 run 9: 29794.4 ops/s
+  hnsw none c=32 run 10: 29890.7 ops/s
+  hnsw none c=256 run 1: 36693.2 ops/s
+  hnsw none c=256 run 2: 36702.9 ops/s
+  hnsw none c=256 run 3: 36753.9 ops/s
+  hnsw none c=256 run 4: 36749.8 ops/s
+  hnsw none c=256 run 5: 36731.4 ops/s
+  hnsw none c=256 run 6: 36766.5 ops/s
+  hnsw none c=256 run 7: 36641.7 ops/s
+  hnsw none c=256 run 8: 36784.7 ops/s
+  hnsw none c=256 run 9: 36726.5 ops/s
+  hnsw none c=256 run 10: 37001.6 ops/s
+  hnsw narrow c=1 run 1: 283.4 ops/s
+  hnsw narrow c=1 run 2: 284.6 ops/s
+  hnsw narrow c=1 run 3: 278.4 ops/s
+  hnsw narrow c=1 run 4: 276.3 ops/s
+  hnsw narrow c=1 run 5: 278.9 ops/s
+  hnsw narrow c=1 run 6: 286.4 ops/s
+  hnsw narrow c=1 run 7: 280.6 ops/s
+  hnsw narrow c=1 run 8: 285.8 ops/s
+  hnsw narrow c=1 run 9: 281.9 ops/s
+  hnsw narrow c=1 run 10: 286.7 ops/s
+  hnsw narrow c=32 run 1: 1770.0 ops/s
+  hnsw narrow c=32 run 2: 1805.5 ops/s
+  hnsw narrow c=32 run 3: 1811.3 ops/s
+  hnsw narrow c=32 run 4: 1761.3 ops/s
+  hnsw narrow c=32 run 5: 1807.6 ops/s
+  hnsw narrow c=32 run 6: 1823.8 ops/s
+  hnsw narrow c=32 run 7: 1769.0 ops/s
+  hnsw narrow c=32 run 8: 1809.3 ops/s
+  hnsw narrow c=32 run 9: 1814.7 ops/s
+  hnsw narrow c=32 run 10: 1773.4 ops/s
+  hnsw narrow c=256 run 1: 2093.3 ops/s
+  hnsw narrow c=256 run 2: 2074.5 ops/s
+  hnsw narrow c=256 run 3: 2100.4 ops/s
+  hnsw narrow c=256 run 4: 2091.6 ops/s
+  hnsw narrow c=256 run 5: 2061.2 ops/s
+  hnsw narrow c=256 run 6: 2102.1 ops/s
+  hnsw narrow c=256 run 7: 2128.0 ops/s
+  hnsw narrow c=256 run 8: 2105.2 ops/s
+  hnsw narrow c=256 run 9: 2079.5 ops/s
+  hnsw narrow c=256 run 10: 2096.5 ops/s
+  replica run 1: data sync 14.09s, index ready 14.09s
+  replica run 2: data sync 14.09s, index ready 14.09s
+  replica run 3: data sync 14.06s, index ready 14.06s
+  replica run 4: data sync 14.21s, index ready 14.21s
+  replica run 5: data sync 14.13s, index ready 14.13s
+  replica run 6: data sync 14.03s, index ready 14.03s
+  replica run 7: data sync 14.02s, index ready 14.02s
+  replica run 8: data sync 14.12s, index ready 14.12s
+  replica run 9: data sync 14.10s, index ready 14.10s
+  replica run 10: data sync 14.11s, index ready 14.11s

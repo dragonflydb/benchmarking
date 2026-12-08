@@ -1,0 +1,8 @@
+llama-index-core==0.14.26
+llama-index-vector-stores-redis==0.10.0
+llama-index-storage-kvstore-redis==0.4.1
+llama-index-storage-docstore-redis==0.6.0
+llama-index-storage-index-store-redis==0.7.0
+llama-index-storage-chat-store-redis==0.9.0
+redisvl==0.4.1
+redis==5.3.1

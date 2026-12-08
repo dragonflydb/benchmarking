@@ -1,0 +1,164 @@
+== redis flat n=500000 image=redis:8.8.4
+  encoding 500000 HSETs
+  run 1: ingest 33.38s (HSET 33.38s), used 2.57 GiB, rss 2.52 GiB
+  run 2: ingest 33.15s (HSET 33.15s), used 2.55 GiB, rss 2.51 GiB
+  run 3: ingest 33.32s (HSET 33.32s), used 2.56 GiB, rss 2.52 GiB
+  run 4: ingest 33.15s (HSET 33.15s), used 2.55 GiB, rss 2.51 GiB
+  run 5: ingest 33.11s (HSET 33.11s), used 2.56 GiB, rss 2.52 GiB
+  run 6: ingest 33.41s (HSET 33.41s), used 2.57 GiB, rss 2.53 GiB
+  run 7: ingest 33.09s (HSET 33.09s), used 2.57 GiB, rss 2.53 GiB
+  run 8: ingest 33.21s (HSET 33.21s), used 2.56 GiB, rss 2.52 GiB
+  run 9: ingest 33.03s (HSET 33.03s), used 2.56 GiB, rss 2.52 GiB
+  run 10: ingest 33.14s (HSET 33.14s), used 2.56 GiB, rss 2.52 GiB
+  flat none c=1 run 1: 30.1 ops/s
+  flat none c=1 run 2: 30.1 ops/s
+  flat none c=1 run 3: 30.0 ops/s
+  flat none c=1 run 4: 30.2 ops/s
+  flat none c=1 run 5: 30.1 ops/s
+  flat none c=1 run 6: 30.1 ops/s
+  flat none c=1 run 7: 30.1 ops/s
+  flat none c=1 run 8: 30.2 ops/s
+  flat none c=1 run 9: 30.1 ops/s
+  flat none c=1 run 10: 30.1 ops/s
+  flat none c=32 run 1: 243.7 ops/s
+  flat none c=32 run 2: 242.7 ops/s
+  flat none c=32 run 3: 245.8 ops/s
+  flat none c=32 run 4: 245.8 ops/s
+  flat none c=32 run 5: 245.7 ops/s
+  flat none c=32 run 6: 244.1 ops/s
+  flat none c=32 run 7: 245.5 ops/s
+  flat none c=32 run 8: 244.9 ops/s
+  flat none c=32 run 9: 246.3 ops/s
+  flat none c=32 run 10: 246.6 ops/s
+  flat none c=256 run 1: 242.1 ops/s
+  flat none c=256 run 2: 243.2 ops/s
+  flat none c=256 run 3: 242.3 ops/s
+  flat none c=256 run 4: 245.1 ops/s
+  flat none c=256 run 5: 243.4 ops/s
+  flat none c=256 run 6: 242.7 ops/s
+  flat none c=256 run 7: 240.9 ops/s
+  flat none c=256 run 8: 244.4 ops/s
+  flat none c=256 run 9: 242.1 ops/s
+  flat none c=256 run 10: 241.0 ops/s
+  flat narrow c=1 run 1: 153.3 ops/s
+  flat narrow c=1 run 2: 153.1 ops/s
+  flat narrow c=1 run 3: 154.1 ops/s
+  flat narrow c=1 run 4: 153.6 ops/s
+  flat narrow c=1 run 5: 154.1 ops/s
+  flat narrow c=1 run 6: 153.4 ops/s
+  flat narrow c=1 run 7: 153.3 ops/s
+  flat narrow c=1 run 8: 154.0 ops/s
+  flat narrow c=1 run 9: 153.9 ops/s
+  flat narrow c=1 run 10: 154.2 ops/s
+  flat narrow c=32 run 1: 1581.4 ops/s
+  flat narrow c=32 run 2: 1533.1 ops/s
+  flat narrow c=32 run 3: 1520.6 ops/s
+  flat narrow c=32 run 4: 1506.4 ops/s
+  flat narrow c=32 run 5: 1499.3 ops/s
+  flat narrow c=32 run 6: 1499.8 ops/s
+  flat narrow c=32 run 7: 1511.5 ops/s
+  flat narrow c=32 run 8: 1496.0 ops/s
+  flat narrow c=32 run 9: 1522.9 ops/s
+  flat narrow c=32 run 10: 1495.2 ops/s
+  flat narrow c=256 run 1: 1486.7 ops/s
+  flat narrow c=256 run 2: 1491.4 ops/s
+  flat narrow c=256 run 3: 1482.4 ops/s
+  flat narrow c=256 run 4: 1509.4 ops/s
+  flat narrow c=256 run 5: 1506.2 ops/s
+  flat narrow c=256 run 6: 1496.5 ops/s
+  flat narrow c=256 run 7: 1510.7 ops/s
+  flat narrow c=256 run 8: 1504.4 ops/s
+  flat narrow c=256 run 9: 1499.5 ops/s
+  flat narrow c=256 run 10: 1514.8 ops/s
+  replica run 1: data sync 55.75s, index ready 55.75s
+  replica run 2: data sync 56.01s, index ready 56.01s
+  replica run 3: data sync 55.65s, index ready 55.65s
+  replica run 4: data sync 56.31s, index ready 56.31s
+  replica run 5: data sync 55.94s, index ready 55.94s
+  replica run 6: data sync 55.54s, index ready 55.54s
+  replica run 7: data sync 56.52s, index ready 56.53s
+  replica run 8: data sync 55.41s, index ready 55.41s
+  replica run 9: data sync 55.80s, index ready 55.80s
+  replica run 10: data sync 56.24s, index ready 56.24s
+== redis hnsw n=500000 image=redis:8.8.4
+  encoding 500000 HSETs
+  run 1: ingest 132.19s (HSET 132.19s), used 2.74 GiB, rss 2.90 GiB
+  run 2: ingest 131.12s (HSET 131.12s), used 2.75 GiB, rss 2.86 GiB
+  run 3: ingest 131.49s (HSET 131.49s), used 2.73 GiB, rss 2.87 GiB
+  run 4: ingest 131.77s (HSET 131.77s), used 2.75 GiB, rss 2.93 GiB
+  run 5: ingest 134.34s (HSET 134.34s), used 2.75 GiB, rss 2.91 GiB
+  run 6: ingest 133.48s (HSET 133.48s), used 2.74 GiB, rss 2.97 GiB
+  run 7: ingest 132.17s (HSET 132.17s), used 2.73 GiB, rss 2.89 GiB
+  run 8: ingest 132.68s (HSET 132.68s), used 2.73 GiB, rss 2.88 GiB
+  run 9: ingest 133.04s (HSET 133.04s), used 2.73 GiB, rss 2.89 GiB
+  run 10: ingest 132.43s (HSET 132.43s), used 2.73 GiB, rss 2.95 GiB
+  hnsw none c=1 run 1: 2674.2 ops/s
+  hnsw none c=1 run 2: 2654.9 ops/s
+  hnsw none c=1 run 3: 2615.7 ops/s
+  hnsw none c=1 run 4: 2605.7 ops/s
+  hnsw none c=1 run 5: 2595.0 ops/s
+  hnsw none c=1 run 6: 2614.3 ops/s
+  hnsw none c=1 run 7: 2617.1 ops/s
+  hnsw none c=1 run 8: 2624.3 ops/s
+  hnsw none c=1 run 9: 2611.1 ops/s
+  hnsw none c=1 run 10: 2584.4 ops/s
+  hnsw none c=32 run 1: 8141.4 ops/s
+  hnsw none c=32 run 2: 8170.6 ops/s
+  hnsw none c=32 run 3: 8150.4 ops/s
+  hnsw none c=32 run 4: 8159.6 ops/s
+  hnsw none c=32 run 5: 8156.1 ops/s
+  hnsw none c=32 run 6: 8153.8 ops/s
+  hnsw none c=32 run 7: 8163.3 ops/s
+  hnsw none c=32 run 8: 8191.6 ops/s
+  hnsw none c=32 run 9: 8141.8 ops/s
+  hnsw none c=32 run 10: 8162.7 ops/s
+  hnsw none c=256 run 1: 7473.8 ops/s
+  hnsw none c=256 run 2: 6946.9 ops/s
+  hnsw none c=256 run 3: 7468.1 ops/s
+  hnsw none c=256 run 4: 7491.7 ops/s
+  hnsw none c=256 run 5: 7537.1 ops/s
+  hnsw none c=256 run 6: 7540.7 ops/s
+  hnsw none c=256 run 7: 7508.8 ops/s
+  hnsw none c=256 run 8: 7545.7 ops/s
+  hnsw none c=256 run 9: 7492.1 ops/s
+  hnsw none c=256 run 10: 7535.0 ops/s
+  hnsw narrow c=1 run 1: 139.2 ops/s
+  hnsw narrow c=1 run 2: 139.2 ops/s
+  hnsw narrow c=1 run 3: 139.3 ops/s
+  hnsw narrow c=1 run 4: 138.7 ops/s
+  hnsw narrow c=1 run 5: 138.9 ops/s
+  hnsw narrow c=1 run 6: 138.9 ops/s
+  hnsw narrow c=1 run 7: 138.9 ops/s
+  hnsw narrow c=1 run 8: 139.0 ops/s
+  hnsw narrow c=1 run 9: 138.9 ops/s
+  hnsw narrow c=1 run 10: 139.0 ops/s
+  hnsw narrow c=32 run 1: 1378.7 ops/s
+  hnsw narrow c=32 run 2: 1382.0 ops/s
+  hnsw narrow c=32 run 3: 1382.9 ops/s
+  hnsw narrow c=32 run 4: 1395.3 ops/s
+  hnsw narrow c=32 run 5: 1383.2 ops/s
+  hnsw narrow c=32 run 6: 1395.9 ops/s
+  hnsw narrow c=32 run 7: 1387.7 ops/s
+  hnsw narrow c=32 run 8: 1400.4 ops/s
+  hnsw narrow c=32 run 9: 1373.4 ops/s
+  hnsw narrow c=32 run 10: 1383.8 ops/s
+  hnsw narrow c=256 run 1: 1374.4 ops/s
+  hnsw narrow c=256 run 2: 1371.0 ops/s
+  hnsw narrow c=256 run 3: 1368.5 ops/s
+  hnsw narrow c=256 run 4: 1377.3 ops/s
+  hnsw narrow c=256 run 5: 1379.7 ops/s
+  hnsw narrow c=256 run 6: 1369.4 ops/s
+  hnsw narrow c=256 run 7: 1378.0 ops/s
+  hnsw narrow c=256 run 8: 1371.8 ops/s
+  hnsw narrow c=256 run 9: 1372.2 ops/s
+  hnsw narrow c=256 run 10: 1365.5 ops/s
+  replica run 1: data sync 185.81s, index ready 185.81s
+  replica run 2: data sync 186.24s, index ready 186.24s
+  replica run 3: data sync 186.08s, index ready 186.09s
+  replica run 4: data sync 185.64s, index ready 185.64s
+  replica run 5: data sync 185.61s, index ready 185.61s
+  replica run 6: data sync 187.43s, index ready 187.43s
+  replica run 7: data sync 188.53s, index ready 188.53s
+  replica run 8: data sync 185.67s, index ready 185.67s
+  replica run 9: data sync 186.07s, index ready 186.07s
+  replica run 10: data sync 186.11s, index ready 186.11s
